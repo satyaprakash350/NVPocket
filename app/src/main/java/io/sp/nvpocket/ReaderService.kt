@@ -13,6 +13,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.MediaPlayer
 import android.os.BatteryManager
 import android.os.Build
@@ -21,6 +25,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -87,6 +92,19 @@ class ReaderService : AccessibilityService() {
     private var lastStopRole: String? = null
     private var lastStopInList: Boolean? = null
     private var lastStopSoundAt = 0L
+    /** When the last stop was written to the log, so one landing is one line, not two. */
+    private var lastStopLoggedAt = 0L
+
+    /** True while at least one finger is on the screen: the user is talking to the reader. */
+    @Volatile
+    private var fingerDown = false
+
+    /** True while the proximity sensor is covered, which means the reader keeps quiet. */
+    @Volatile
+    private var proximityCovered = false
+
+    private var proximityManager: SensorManager? = null
+    private var proximityListener: SensorEventListener? = null
     private var lastSelectionText = ""
     private var lastTypedChar = '\u0000'
     private var lastTypedAt = 0L
@@ -165,6 +183,7 @@ class ReaderService : AccessibilityService() {
         // NVDA's configuration is the one place that number lives.
         Earcons.attach(this)
         refreshEarconVolume()
+        startProximityWatch()
         if (startingSpoken) {
             startingSpoken = false
             // Do not let a leftover "starting" talk over the first real announcement.
@@ -349,6 +368,18 @@ class ReaderService : AccessibilityService() {
             return
         }
 
+        // A finger down means the user is talking to the reader, not to the media app, so the
+        // volume keys are taken over for as long as it lasts. These two events are tracked here
+        // rather than through the queue: they are state, not something to announce.
+        if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+            fingerDown = true
+            return
+        }
+        if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
+            fingerDown = false
+            return
+        }
+
         if (type !in HANDLED_TYPES) {
             // Every event type is counted, so a report shows what the service really receives.
             if (count <= 3) {
@@ -393,7 +424,8 @@ class ReaderService : AccessibilityService() {
 
         if (target.isAccessibilityFocused) {
             Log.i(TAG, "event hoverEnter [" + classNameOf(target) + "] -> " + label + " (already focused)")
-            playStopSound(target)
+            val earcon = playStopSound(target)
+            logStop(target, label, earcon)
             speak(label)
             return
         }
@@ -423,7 +455,12 @@ class ReaderService : AccessibilityService() {
 
         val label = describeNode(node)
         Log.i(TAG, "event accessibilityFocused [" + classNameOf(node) + "] -> " + label)
-        playStopSound(node)
+        val earcon = playStopSound(node)
+        // A focus we placed ourselves a moment ago has already been written by the swipe that
+        // placed it; writing it twice would make one landing look like two stops.
+        if (SystemClock.elapsedRealtime() - lastStopLoggedAt >= SOUND_REPEAT_MS) {
+            logStop(node, label, earcon)
+        }
         speak(label)
     }
 
@@ -785,13 +822,16 @@ class ReaderService : AccessibilityService() {
             return
         }
         val target = if (index < 0) items.last() else items[index.coerceIn(0, items.lastIndex)]
-        playStopSound(target, if (index < 0) items.lastIndex else index, items.size)
+        val slot = if (index < 0) items.lastIndex else index
+        val label = describeNode(target)
+        val earcon = playStopSound(target, slot, items.size)
+        logStop(target, label, earcon, slot, items.size)
         val moved = try {
             target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
         } catch (t: Throwable) {
             false
         }
-        if (!moved) speak(describeNode(target))
+        if (!moved) speak(label)
     }
 
     /**
@@ -1416,22 +1456,12 @@ class ReaderService : AccessibilityService() {
         val target = items[targetIndex]
         val label = describeNode(target)
         // One line per stop: class, window, package, role, heading level, position in its list,
-        // percentage, what the app calls the role, how long the label is, where the node sits and
-        // whether it can be acted on. Never the words themselves, so the promise that the log
-        // holds no screen text still holds.
-        DiagnosticLog.add(
-            "stop: " + describeNodeForLog(target) +
-                " role=" + (roleTokenOf(target) ?: "-") +
-                " level=" + headingLevelOf(target).let { if (it > 0) it.toString() else "-" } +
-                " pos=" + positionTokenOf(target) +
-                " pct=" + percentOf(target).let { if (it >= 0) it.toString() else "-" } +
-                " rdesc=" + roleFromExtras(target).take(16).ifEmpty { "-" } +
-                " len=" + (ownLabel(target)?.length ?: 0) +
-                " bounds=" + boundsOf(target) +
-                " clickable=" + flagOf(target) { it.isClickable } +
-                " focusable=" + flagOf(target) { it.isFocusable },
-        )
-        playStopSound(target, targetIndex, items.size)
+        // percentage, what the app calls the role, how long the words actually spoken were, how
+        // long the node's own label was, which tone played, where the node sits and whether it can
+        // be acted on. Never the words themselves, so the promise that the log holds no screen
+        // text still holds.
+        val earcon = playStopSound(target, targetIndex, items.size)
+        logStop(target, label, earcon, targetIndex, items.size)
         val moved = try {
             target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
         } catch (t: Throwable) {
@@ -1834,7 +1864,7 @@ class ReaderService : AccessibilityService() {
      * and last stop of a screen, and entering or leaving a list, have their own sounds, which is
      * the information the words do not carry.
      */
-    private fun playStopSound(node: AccessibilityNodeInfo, index: Int = -1, total: Int = -1) {
+    private fun playStopSound(node: AccessibilityNodeInfo, index: Int = -1, total: Int = -1): String {
         val role = roleTokenOf(node) ?: "plain"
         val inList = placementOf(node) != null
         val previousRole = lastStopRole
@@ -1844,7 +1874,7 @@ class ReaderService : AccessibilityService() {
 
         val now = SystemClock.elapsedRealtime()
         // A finger and the focus event it causes are one landing, not two.
-        if (role == previousRole && now - lastStopSoundAt < SOUND_REPEAT_MS) return
+        if (role == previousRole && now - lastStopSoundAt < SOUND_REPEAT_MS) return "-"
         lastStopSoundAt = now
 
         val res = when {
@@ -1855,13 +1885,169 @@ class ReaderService : AccessibilityService() {
             role == previousRole -> R.raw.earcon_tick
             else -> Earcons.resForRole(role)
         }
-        Earcons.play(res)
+        val played = Earcons.play(res)
+        // The name goes into the stop line, because the user cannot tell us which tone he heard.
+        return when {
+            !Earcons.isEnabled() -> "off"
+            played -> Earcons.nameOf(res)
+            else -> "-"
+        }
+    }
+
+    /**
+     * One line per stop, in the file log: what the node is, what was actually said, and which tone
+     * came with it.
+     *
+     * `len` is the length of the text that reached the speech engine after any rescue, so a row
+     * whose words were found in a child shows a real length instead of zero; `own` is the node's
+     * own label, which is what the old `len` reported. The words themselves are never written,
+     * only how many characters there were, so the promise that the log holds no screen text still
+     * holds.
+     */
+    private fun logStop(
+        node: AccessibilityNodeInfo,
+        spoken: String?,
+        earcon: String,
+        index: Int = -1,
+        total: Int = -1
+    ) {
+        try {
+            DiagnosticLog.add(
+                "stop: " + describeNodeForLog(node) +
+                    " role=" + (roleTokenOf(node) ?: "-") +
+                    " level=" + headingLevelOf(node).let { if (it > 0) it.toString() else "-" } +
+                    " pos=" + positionTokenOf(node) +
+                    " pct=" + percentOf(node).let { if (it >= 0) it.toString() else "-" } +
+                    " rdesc=" + roleFromExtras(node).take(16).ifEmpty { "-" } +
+                    " len=" + (spoken?.length ?: 0) +
+                    " own=" + (ownLabel(node)?.length ?: 0) +
+                    " earcon=" + earcon +
+                    (if (index >= 0 && total > 0) " at=" + (index + 1) + "/" + total else "") +
+                    " bounds=" + boundsOf(node) +
+                    " clickable=" + flagOf(node) { it.isClickable } +
+                    " focusable=" + flagOf(node) { it.isFocusable },
+            )
+            lastStopLoggedAt = SystemClock.elapsedRealtime()
+        } catch (t: Throwable) {
+            // A recycled node must never cost the user the words he was about to hear.
+            Log.w(TAG, "stop log failed", t)
+        }
     }
 
     /** Keep the tones at the speech volume NVDA holds, so the user has one volume, not two. */
     private fun refreshEarconVolume() {
         Earcons.setEnabled(SoundPrefs.enabled(this))
         Earcons.refreshFromReader()
+    }
+
+    /**
+     * The volume keys, while a finger is on the screen.
+     *
+     * The reader speaks on the accessibility stream, and so do the navigation tones, so moving
+     * that stream moves both together and neither fights the other. While a finger is down the
+     * user is talking to the reader, so the keys are taken here and the media volume is left
+     * alone; with the finger up the keys behave as they always did. The new level is spoken,
+     * because a blind user cannot read a volume panel he is not touching.
+     */
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            return false
+        }
+        if (!AndroidPrefs.volumeKeysWithFinger(this)) return false
+        if (!fingerDown) return false
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+
+        val direction = if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            AudioManager.ADJUST_RAISE
+        } else {
+            AudioManager.ADJUST_LOWER
+        }
+        adjustAccessibilityVolume(direction)
+        return true
+    }
+
+    /** Move the reader's own stream, and say where it now is. */
+    private fun adjustAccessibilityVolume(direction: Int) {
+        val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        try {
+            manager.adjustStreamVolume(AudioManager.STREAM_ACCESSIBILITY, direction, 0)
+            val max = manager.getStreamMaxVolume(AudioManager.STREAM_ACCESSIBILITY).coerceAtLeast(1)
+            val now = manager.getStreamVolume(AudioManager.STREAM_ACCESSIBILITY)
+            val percent = (now * 100) / max
+            DiagnosticLog.add("volume: accessibility " + now + "/" + max + " = " + percent + "%")
+            say(getString(R.string.reader_volume_level, percent))
+        } catch (t: Throwable) {
+            Log.w(TAG, "accessibility volume change failed", t)
+            DiagnosticLog.add("volume: change failed: " + t)
+        }
+    }
+
+    /**
+     * Covering the top of the phone silences the reader: the gesture means "be quiet now", and
+     * speech that came back afterwards would undo it. The sensor is registered while the service
+     * runs and unregistered with it, on the normal delay, with no wake lock: a covered sensor is
+     * not a reason to keep the phone awake.
+     */
+    private fun startProximityWatch() {
+        if (!AndroidPrefs.proximitySilence(this)) {
+            DiagnosticLog.add("proximity: off in settings")
+            return
+        }
+        if (proximityListener != null) return
+        val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        val sensor = try {
+            manager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        } catch (t: Throwable) {
+            null
+        }
+        if (sensor == null) {
+            DiagnosticLog.add("proximity: this phone has no proximity sensor")
+            return
+        }
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val value = if (event.values.isNotEmpty()) event.values[0] else Float.NaN
+                if (value.isNaN()) return
+                // Sensors report either 0 and the maximum range, or a distance in centimetres;
+                // anything below the maximum range is covered.
+                val covered = value < sensor.maximumRange
+                if (covered == proximityCovered) return
+                proximityCovered = covered
+                if (covered) {
+                    DiagnosticLog.add("proximity: covered, speech stopped")
+                    speech?.setMuted(true)
+                } else {
+                    DiagnosticLog.add("proximity: uncovered, speech back")
+                    speech?.setMuted(false)
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        try {
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+            proximityManager = manager
+            proximityListener = listener
+            DiagnosticLog.add("proximity: watching, range=" + sensor.maximumRange)
+        } catch (t: Throwable) {
+            Log.w(TAG, "proximity watch failed", t)
+            DiagnosticLog.add("proximity: watch failed: " + t)
+        }
+    }
+
+    private fun stopProximityWatch() {
+        val manager = proximityManager
+        val listener = proximityListener
+        if (manager != null && listener != null) {
+            try {
+                manager.unregisterListener(listener)
+            } catch (t: Throwable) {
+                Log.w(TAG, "proximity unregister failed", t)
+            }
+        }
+        proximityManager = null
+        proximityListener = null
+        proximityCovered = false
     }
 
     private fun speak(text: String?) {
@@ -2656,6 +2842,7 @@ class ReaderService : AccessibilityService() {
 
     override fun onDestroy() {
         if (!isReaderEnabled()) playExitSound("destroyed")
+        stopProximityWatch()
         eventQueue?.shutdown()
         eventQueue = null
         stopNavigationThread()

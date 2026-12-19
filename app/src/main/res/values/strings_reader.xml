@@ -271,4 +271,5 @@ Author: %5$s</string>
 
     <string name="speech_starting">Starting</string>
 
+    <string name="reader_volume_level">Volume %1$d percent</string>
 </resources>

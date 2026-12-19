@@ -66,6 +66,10 @@ class SpeechController(appContext: Context) {
     @Volatile
     private var speechVolume = 1.0f
 
+    /** True while the reader must stay silent, which is what a covered proximity sensor means. */
+    @Volatile
+    private var muted = false
+
     @Volatile
     private var recovering = false
 
@@ -99,14 +103,24 @@ class SpeechController(appContext: Context) {
     private val progressListener = object : UtteranceProgressListener() {
 
         override fun onStart(utteranceId: String?) {
-            noteProgress(utteranceId.orEmpty())
+            val id = utteranceId.orEmpty()
+            // A repeated phrase that reaches the output is the proof the -5 retry worked, and the
+            // log is the only place the user could ever see it.
+            if (isOutputRetry(id)) {
+                DiagnosticLog.add("SPEECH retry reached the audio output id=$id")
+            }
+            noteProgress(id)
         }
 
         override fun onDone(utteranceId: String?) {
-            forgetText(utteranceId.orEmpty())
-            clearOutputRetry(utteranceId.orEmpty())
-            clearOutstanding(utteranceId.orEmpty())
-            notifyPythonDone(utteranceId.orEmpty())
+            val id = utteranceId.orEmpty()
+            if (isOutputRetry(id)) {
+                DiagnosticLog.add("SPEECH retry finished id=$id")
+            }
+            forgetText(id)
+            clearOutputRetry(id)
+            clearOutstanding(id)
+            notifyPythonDone(id)
         }
 
         override fun onStop(utteranceId: String?, interrupted: Boolean) {
@@ -171,6 +185,10 @@ class SpeechController(appContext: Context) {
      */
     private fun markOutputRetry(utteranceId: String): Boolean =
         synchronized(utteranceTextLock) { outputRetried.add(utteranceId) }
+
+    /** True while this utterance is the repeat of one that failed with -5. */
+    private fun isOutputRetry(utteranceId: String): Boolean =
+        utteranceId.isNotEmpty() && synchronized(utteranceTextLock) { outputRetried.contains(utteranceId) }
 
     private fun clearOutputRetry(utteranceId: String) {
         synchronized(utteranceTextLock) { outputRetried.remove(utteranceId) }
@@ -414,6 +432,14 @@ class SpeechController(appContext: Context) {
             return
         }
 
+        // A covered proximity sensor means the user asked for silence. The phrase is dropped, not
+        // queued, because speech that came back by itself would undo the gesture.
+        if (muted) {
+            DiagnosticLog.add("SPEECH muted by proximity, dropped " + text.length + " chars")
+            notifyPythonDone(utteranceId)
+            return
+        }
+
         val engine = tts
         if (!ready || engine == null) {
             synchronized(pendingLock) {
@@ -522,6 +548,16 @@ class SpeechController(appContext: Context) {
             outstanding.clear()
         }
         tts?.stop()
+    }
+
+    /**
+     * Silence the reader until told otherwise. Covering the proximity sensor sets this: whatever is
+     * being said stops at once and nothing new is spoken, so the gesture is not undone a moment
+     * later by the next event on the screen.
+     */
+    fun setMuted(on: Boolean) {
+        muted = on
+        if (on) stop()
     }
 
     /**

@@ -3,6 +3,37 @@
 Every entry describes one release. Version numbers and build numbers come from
 `app/build.gradle.kts`.
 
+## 2.11 - versionCode 23
+
+- The volume keys now change the reader's own audio while a finger is on the screen. Speech and
+  the navigation tones both play on the accessibility stream, so the keys move that stream and the
+  media volume is left alone; with the finger up the keys do what they always did. The new level is
+  spoken as a percentage, because a blind user cannot read a volume panel he is not touching. The
+  accessibility service now asks to filter key events, which is what lets it take the keys at all.
+- Covering the proximity sensor stops speech at once and keeps it stopped until the phone is
+  uncovered. The sensor is registered while the reader runs and released when it stops, on the
+  normal delay, with no wake lock.
+- Both behaviours are on by default and each has its own stored setting in
+  `AndroidPrefs` (volume keys with a finger down, proximity silence), ready for the Android
+  category in the NVDA settings tree. There is no visible switch yet.
+- The log now answers "did that stop really speak?" on its own. Every stop that reaches speech
+  writes one `stop:` line, whether it arrived by touch, by a swipe or by the screen taking focus
+  itself; before this, only swipes wrote one, and one landing could write two. `len` is the length
+  of the text actually sent to the speech engine after the rescue that finds words in a child
+  node, the new `own` field is the length of the node's own label, and `earcon` names the
+  navigation tone that played for that stop, or `off` when navigation sounds are switched off and
+  `-` when the tone was skipped because the role had not changed. The words themselves are still
+  never written, only how many characters there were.
+- Speech: the -5 repeat now writes `SPEECH retry reached the audio output` when the repeated
+  phrase starts and `SPEECH retry finished` when it ends, so one log shows whether the retry
+  actually worked instead of only that it was attempted. A phrase dropped because the sensor is
+  covered is logged too, so silence in the log is never a mystery.
+- Positions are unchanged: tabs, carousels and anything that publishes its own collection still
+  report where they sit. Nothing now treats an app that publishes no item counts as broken, since
+  other Android screen readers do not report those either.
+- Nothing else changed: the slider handling, the silence rules and the navigation sounds are
+  exactly as they were in 2.9.
+
 ## 2.9 - versionCode 21
 
 - Navigation sounds. A short tone says what kind of element a finger or a swipe has landed on: a

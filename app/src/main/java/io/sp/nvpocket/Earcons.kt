@@ -105,15 +105,44 @@ object Earcons {
         volume = (percent.coerceIn(0, 100) / 100f) * MAX_GAIN
     }
 
-    fun play(resId: Int) {
-        if (!enabled) return
-        val current = pool ?: return
-        val soundId = soundIds[resId] ?: return
-        try {
-            current.play(soundId, volume, volume, 1, 0, 1.0f)
+    /** True when navigation sounds are on, so a log line can say a tone was skipped on purpose. */
+    fun isEnabled(): Boolean = enabled
+
+    /** Play one tone and say whether it really reached the pool. */
+    fun play(resId: Int): Boolean {
+        if (!enabled) return false
+        val current = pool ?: return false
+        val soundId = soundIds[resId] ?: return false
+        return try {
+            current.play(soundId, volume, volume, 1, 0, 1.0f) > 0
         } catch (problem: Throwable) {
             Log.w(TAG, "earcon play failed", problem)
+            false
         }
+    }
+
+    /**
+     * The tone's name, so the log can say which sound came with a stop. A blind user cannot name a
+     * tone he has just heard, so the log has to name it for him.
+     */
+    fun nameOf(resId: Int): String = when (resId) {
+        R.raw.earcon_button -> "button"
+        R.raw.earcon_link -> "link"
+        R.raw.earcon_heading -> "heading"
+        R.raw.earcon_edit -> "edit"
+        R.raw.earcon_tab -> "tab"
+        R.raw.earcon_slider -> "slider"
+        R.raw.earcon_progress -> "progress"
+        R.raw.earcon_image -> "image"
+        R.raw.earcon_checkbox -> "checkbox"
+        R.raw.earcon_radio -> "radio"
+        R.raw.earcon_switch -> "switch"
+        R.raw.earcon_tick -> "tick"
+        R.raw.earcon_first -> "first"
+        R.raw.earcon_last -> "last"
+        R.raw.earcon_list_enter -> "list-enter"
+        R.raw.earcon_list_leave -> "list-leave"
+        else -> "unknown"
     }
 
     /**
