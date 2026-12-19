@@ -20,6 +20,11 @@
     <string name="nvda_preferences_title">تفضيلات</string>
     <string name="nvda_preferences_settings">الإعدادات...</string>
     <string name="nvda_preferences_gestures">تخصيص اختصارات NVDA...</string>
+    <string name="nvda_preferences_sounds">أصوات التنقل...</string>
+    <string name="sounds_title">أصوات التنقل</string>
+    <string name="sounds_enabled">تشغيل صوت للعنصر الذي تنتقل إليه</string>
+    <string name="sounds_explanation">نغمة قصيرة تخبرك بنوع العنصر الذي وصلت إليه: زر، أو رابط، أو عنوان، أو حقل نص، أو علامة تبويب، أو شريط تمرير، أو شريط تقدم، أو صورة. والنقرة الخفيفة تعني أن العنصر من النوع نفسه الذي قبله. وللعنصر الأول والأخير في الشاشة نغمة قصيرة خاصة، وللدخول إلى قائمة والخروج منها نغمتان صاعدتان أو هابطتان.</string>
+    <string name="sounds_volume_note">تتبع الأصوات مستوى صوت النطق الذي تضبطه في النطق، فيبقى لك مستوى صوت واحد لا اثنان.</string>
 
     <!-- Category titles: label-map.json, & stripped. Speech and Keyboard reuse the
          labels strings_reader.xml already carries; they are the same NVDA strings. -->

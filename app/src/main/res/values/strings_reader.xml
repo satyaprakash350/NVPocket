@@ -12,10 +12,25 @@
     <string name="reader_role_radio">radio button</string>
     <string name="reader_role_switch">switch</string>
     <string name="reader_role_edit">edit field</string>
+    <string name="reader_role_heading">heading</string>
+    <string name="reader_role_heading_level">heading, level %1$d</string>
+    <string name="reader_role_link">link</string>
+    <string name="reader_role_tab">tab</string>
+    <string name="reader_role_slider">slider</string>
+    <string name="reader_role_slider_percent">slider, %1$d percent</string>
+    <string name="reader_role_progress">progress bar</string>
+    <string name="reader_role_progress_percent">progress bar, %1$d percent</string>
+    <string name="reader_role_image">image</string>
 
     <string name="reader_state_checked">checked</string>
     <string name="reader_state_unchecked">not checked</string>
+    <string name="reader_state_selected">selected</string>
+    <string name="reader_state_expanded">expanded</string>
+    <string name="reader_state_collapsed">collapsed</string>
     <string name="reader_state_disabled">unavailable</string>
+
+    <!-- From NVDA: "3 of 12" for an item's place in a list -->
+    <string name="reader_position">%1$d of %2$d</string>
 
     <string name="reader_password">password</string>
 

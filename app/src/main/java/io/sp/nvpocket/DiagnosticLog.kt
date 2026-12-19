@@ -25,10 +25,9 @@ object DiagnosticLog {
     private const val CRASH_HISTORY_FILE = "crash_history.txt"
 
     // The log also lives in a file, because a blind user cannot be asked to save a report before
-    // closing the app: the phone keeps the file and the last run for him, at a fixed path.
+    // closing the app: the phone keeps the file at a fixed path.
     private const val LOG_DIR = "NVPocket"
     private const val LOG_FILE = "nvpocket-log.txt"
-    private const val PREVIOUS_FILE = "nvpocket-log-previous.txt"
     private const val FLUSH_EVERY = 20
 
     @Volatile
@@ -45,8 +44,8 @@ object DiagnosticLog {
     private val reportFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
     /**
-     * Start this run's log file. The run that just ended becomes the previous file, so one run's
-     * fault and the run before it are both on the phone after a restart.
+     * Start this run's log file. There is one file and it is overwritten at every start: a log the
+     * user has to choose between two of is a log he cannot read out over the phone.
      */
     fun attach(context: Context) {
         if (writer != null) {
@@ -56,17 +55,7 @@ object DiagnosticLog {
         try {
             val file = logFile(context)
             file.parentFile?.mkdirs()
-            val previous = File(file.parentFile, PREVIOUS_FILE)
-            if (file.exists()) {
-                try {
-                    if (previous.exists()) {
-                        previous.delete()
-                    }
-                    file.renameTo(previous)
-                } catch (ignored: Throwable) {
-                }
-            }
-            writer = BufferedWriter(OutputStreamWriter(FileOutputStream(file, true), "UTF-8"))
+            writer = BufferedWriter(OutputStreamWriter(FileOutputStream(file, false), "UTF-8"))
             write("---- app started " + reportFormat.format(Date()) + " ----")
         } catch (problem: Throwable) {
             writer = null
@@ -79,25 +68,14 @@ object DiagnosticLog {
         return File(File(base, LOG_DIR), LOG_FILE)
     }
 
-    fun previousLogFile(context: Context): File {
-        val base = context.getExternalFilesDir(null) ?: context.filesDir
-        return File(File(base, LOG_DIR), PREVIOUS_FILE)
-    }
-
     /** The copy in the phone's Download folder, so it can be attached in any app. */
     fun downloadCopy(): File = File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
         LOG_DIR + "/" + LOG_FILE,
     )
 
-    fun downloadPreviousCopy(): File = File(
-        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-        LOG_DIR + "/" + PREVIOUS_FILE,
-    )
-
     fun paths(context: Context): String = buildString {
-        append("this run: ").append(logFile(context).absolutePath)
-        append("\nprevious run: ").append(previousLogFile(context).absolutePath)
+        append("log: ").append(logFile(context).absolutePath)
         append("\ncopy in Downloads: ").append(downloadCopy().absolutePath)
     }
 

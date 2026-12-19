@@ -54,6 +54,14 @@ class PreferencesScreen : AppCompatActivity() {
                 openGestures()
             },
         )
+        // This port's own screen, not an NVDA category: NVDA has no navigation sounds option, so
+        // it sits here beside the other port-specific entries rather than pretending to be one of
+        // the 21 categories.
+        column.addView(
+            action(getString(R.string.nvda_preferences_sounds)) {
+                startActivity(Intent(this@PreferencesScreen, NavigationSoundsActivity::class.java))
+            },
+        )
 
         setContentView(ScrollView(this).apply { addView(column) })
     }

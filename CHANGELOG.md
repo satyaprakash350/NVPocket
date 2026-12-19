@@ -3,13 +3,62 @@
 Every entry describes one release. Version numbers and build numbers come from
 `app/build.gradle.kts`.
 
+## 2.9 - versionCode 21
+
+- Navigation sounds. A short tone says what kind of element a finger or a swipe has landed on: a
+  button, a link, a heading, an edit field, a tab, a slider, a progress bar, an image, a check box,
+  a radio button or a switch. A quiet tick means the element is the same kind as the one before it,
+  a low blip marks the first item on a screen and a high one the last, and entering or leaving a
+  list is a rising or a falling pair.
+- The tones: eleven of them, one per role, are the default sound pack of the Navigation Sounds
+  NVDA add-on, taken unmodified from commit fb7b3b2 of https://github.com/ahmedthebest31/navsounds
+  and used under that project's GPL v2, with the commit recorded in `LICENCES/NOTICE.txt`. The other
+  five - the quiet tick, the first and last blips, and the rising and falling list pairs - do not
+  exist there and are generated for this port by `tools/make-earcons.py`. Nothing from that
+  project's TalkBack, voiceover, jieshuoSounds, kf or typing packs is used. The whole set is 175 KB.
+  They play through a SoundPool on the accessibility audio usage, so a tone never interrupts speech
+  and speech never interrupts a tone.
+- A Navigation sounds screen, under Preferences and also reachable from the Speech panel: one
+  switch, on by default, and the volume follows the speech volume so there is one volume to set.
+- Speech: an output failure, which is Android error -5, now repeats the same phrase once after a
+  short delay instead of rebuilding the speech engine. Before this, the phrase that failed was
+  marked finished and never heard.
+
+## 2.8 - versionCode 20
+
+- A stop that has no words of its own is no longer a silent stop. The reader looks one level
+  deeper for the words, inside controls it used to step over, and if there are none anywhere it
+  skips the stop and lets the children become stops instead. In the Settings app that was three
+  stops in a row with nothing in them.
+- A slider and a progress bar are stops now. They carry a range rather than a click, so the old
+  test for "is this a control" missed them completely and the volume slider could never be reached.
+- The position in a list now looks for the item on the node and on its children, and for the count
+  on the container above, because a stop is often the clickable row rather than the item itself.
+  The log records which of those was found, so a missing position is a fact rather than a theory.
+- The per-stop log line also records the child classes of a container it skips.
+- The log is one file now. `nvpocket-log.txt` is overwritten at each start and there is no
+  `nvpocket-log-previous.txt` beside it, so there is only ever one log to send.
+
+## 2.7 - versionCode 19
+
+- Every stop now says what it is, after its name. A heading says heading, a link says link, a tab
+  says tab and whether it is the one showing, a row in a list says where it sits as "3 of 12", a
+  slider and a progress bar say their percentage, an image says image, and a row that offers to
+  open or close says collapsed or expanded. Nothing else gained a word, so a screen that was quiet
+  before is still quiet.
+- The words come from what Android actually publishes: the node's class, its heading flag, its
+  collection item and its range. Android has no heading level of its own, so a heading says its
+  level only when the app publishes one, and the plain word otherwise.
+- The per-stop log line now carries the role, the heading level, the position in the list, the
+  percentage and whatever role the app itself names, so a whole screen can be checked from a
+  report without listening to every stop.
+
 ## 2.6 - versionCode 18
 
 - The old working name is gone from everything a user or a developer can see. The log file the app
-  writes is `nvpocket-log.txt`, with `nvpocket-log-previous.txt` kept beside it, both in the folder
-  `NVPocket` (inside the app's private storage, and in Downloads after an export). A saved
-  diagnostic report is named `nvpocket-report-<date>.txt`. A log or report exported before this
-  release keeps the name it was saved with.
+  writes is `nvpocket-log.txt`, in the folder `NVPocket` (inside the app's private storage, and in
+  Downloads after an export). A saved diagnostic report is named `nvpocket-report-<date>.txt`. A
+  log or report exported before this release keeps the name it was saved with.
 - The add-on store identifies itself to NV Access as the NVPocket Android port, so nothing reaches
   NVDA's add-on server under a name that is not this project's.
 - The project builds under the name NVPocket: `rootProject.name` is NVPocket, and the Python entry

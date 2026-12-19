@@ -12,10 +12,24 @@
     <string name="reader_role_radio">زر اختيار</string>
     <string name="reader_role_switch">مفتاح تبديل</string>
     <string name="reader_role_edit">حقل نص</string>
+    <string name="reader_role_heading">عنوان</string>
+    <string name="reader_role_heading_level">عنوان، المستوى %1$d</string>
+    <string name="reader_role_link">رابط</string>
+    <string name="reader_role_tab">علامة تبويب</string>
+    <string name="reader_role_slider">شريط تمرير</string>
+    <string name="reader_role_slider_percent">شريط تمرير، %1$d بالمئة</string>
+    <string name="reader_role_progress">شريط تقدم</string>
+    <string name="reader_role_progress_percent">شريط تقدم، %1$d بالمئة</string>
+    <string name="reader_role_image">صورة</string>
 
     <string name="reader_state_checked">محدد</string>
     <string name="reader_state_unchecked">غير محدد</string>
+    <string name="reader_state_selected">محدد</string>
+    <string name="reader_state_expanded">موسّع</string>
+    <string name="reader_state_collapsed">مطوي</string>
     <string name="reader_state_disabled">غير متاح</string>
+
+    <string name="reader_position">%1$d من %2$d</string>
 
     <string name="reader_password">كلمة المرور</string>
 

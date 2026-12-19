@@ -231,6 +231,8 @@ class NvdaSettingsActivity : AppCompatActivity() {
     /** Apply writes and stays open, so a second value can be tried with the same window. */
     private fun applyChanges() {
         val result = draft.apply()
+        // The navigation tones follow the speech volume, so a volume change here is heard at once.
+        if (result.ok) io.sp.nvpocket.Earcons.refreshFromReader()
         if (!result.ok) report(result)
     }
 
@@ -243,7 +245,12 @@ class NvdaSettingsActivity : AppCompatActivity() {
             return
         }
         val result = draft.apply()
-        if (result.ok) finish() else report(result)
+        if (result.ok) {
+            io.sp.nvpocket.Earcons.refreshFromReader()
+            finish()
+        } else {
+            report(result)
+        }
     }
 
     /** Cancel restores the values from the moment the window opened, then closes. */

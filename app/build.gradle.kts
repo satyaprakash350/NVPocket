@@ -50,8 +50,8 @@ android {
         applicationId = "io.sp.nvpocket"
         minSdk = 26 
         targetSdk = 36  
-        versionCode = 18
-        versionName = "2.6"
+        versionCode = 21
+        versionName = "2.9"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

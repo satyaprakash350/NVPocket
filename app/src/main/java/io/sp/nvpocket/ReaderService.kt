@@ -80,6 +80,13 @@ class ReaderService : AccessibilityService() {
     /** Set once the exit earcon has been decided, so unbind and destroy do not both play it. */
     private var exitCueDone = false
     private var sayAllThread: Thread? = null
+
+    // Navigation sounds: the role of the last stop, whether it was in a list, and when the last
+    // tone played. Together they make a tone mean something rather than just make noise: the same
+    // role twice is a tick, not the role tone again.
+    private var lastStopRole: String? = null
+    private var lastStopInList: Boolean? = null
+    private var lastStopSoundAt = 0L
     private var lastSelectionText = ""
     private var lastTypedChar = '\u0000'
     private var lastTypedAt = 0L
@@ -121,8 +128,8 @@ class ReaderService : AccessibilityService() {
             DiagnosticLog.add("boot +" + (SystemClock.elapsedRealtime() - bootClock) + "ms: " + stage)
         }
 
-        // First thing: this run's log file, and the previous run kept beside it. Nothing is lost
-        // when the app is closed without saving a report.
+        // First thing: this run's log file. It is one file, overwritten at each start, so there is
+        // never a choice to make about which log to send.
         DiagnosticLog.attach(this)
         mark("service connected")
 
@@ -154,6 +161,10 @@ class ReaderService : AccessibilityService() {
         }
         readerBooted = true
         mark("python start returned")
+        // The tones load with the service and follow the speech volume, which only Python knows:
+        // NVDA's configuration is the one place that number lives.
+        Earcons.attach(this)
+        refreshEarconVolume()
         if (startingSpoken) {
             startingSpoken = false
             // Do not let a leftover "starting" talk over the first real announcement.
@@ -382,6 +393,7 @@ class ReaderService : AccessibilityService() {
 
         if (target.isAccessibilityFocused) {
             Log.i(TAG, "event hoverEnter [" + classNameOf(target) + "] -> " + label + " (already focused)")
+            playStopSound(target)
             speak(label)
             return
         }
@@ -396,6 +408,7 @@ class ReaderService : AccessibilityService() {
         Log.i(TAG, "event hoverEnter [" + classNameOf(target) + "] -> " + label + " focus=" + focused)
 
         if (!focused) {
+            playStopSound(target)
             speak(label)
         }
     }
@@ -410,6 +423,7 @@ class ReaderService : AccessibilityService() {
 
         val label = describeNode(node)
         Log.i(TAG, "event accessibilityFocused [" + classNameOf(node) + "] -> " + label)
+        playStopSound(node)
         speak(label)
     }
 
@@ -771,6 +785,7 @@ class ReaderService : AccessibilityService() {
             return
         }
         val target = if (index < 0) items.last() else items[index.coerceIn(0, items.lastIndex)]
+        playStopSound(target, if (index < 0) items.lastIndex else index, items.size)
         val moved = try {
             target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
         } catch (t: Throwable) {
@@ -1400,17 +1415,23 @@ class ReaderService : AccessibilityService() {
 
         val target = items[targetIndex]
         val label = describeNode(target)
-        // One line per stop: class, window, package, role, how long the label is, where the node
-        // sits and whether it can be acted on. Never the words themselves, so the promise that
-        // the log holds no screen text still holds.
+        // One line per stop: class, window, package, role, heading level, position in its list,
+        // percentage, what the app calls the role, how long the label is, where the node sits and
+        // whether it can be acted on. Never the words themselves, so the promise that the log
+        // holds no screen text still holds.
         DiagnosticLog.add(
             "stop: " + describeNodeForLog(target) +
-                " role=" + (roleOf(target) ?: "-") +
+                " role=" + (roleTokenOf(target) ?: "-") +
+                " level=" + headingLevelOf(target).let { if (it > 0) it.toString() else "-" } +
+                " pos=" + positionTokenOf(target) +
+                " pct=" + percentOf(target).let { if (it >= 0) it.toString() else "-" } +
+                " rdesc=" + roleFromExtras(target).take(16).ifEmpty { "-" } +
                 " len=" + (ownLabel(target)?.length ?: 0) +
                 " bounds=" + boundsOf(target) +
                 " clickable=" + flagOf(target) { it.isClickable } +
                 " focusable=" + flagOf(target) { it.isFocusable },
         )
+        playStopSound(target, targetIndex, items.size)
         val moved = try {
             target.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
         } catch (t: Throwable) {
@@ -1495,12 +1516,37 @@ class ReaderService : AccessibilityService() {
         if (isStatusBarItem(node)) return
 
         val actionable = isActionable(node)
+        var added = false
         if (actionable) {
             // An actionable node inside an actionable one is the same control seen twice: a
             // settings row that is clickable contains a checkable Switch, and both used to become
             // stops, so the row was announced and then the switch on its own. The outermost
             // control wins, and the row already reads the switch's words and state.
-            if (!insideActionable) addItem(out, node)
+            if (!insideActionable) {
+                // A control with nothing to say and no role to say it with is a layout handler,
+                // not a stop: three of them in a row read as three silent stops, which a blind
+                // user cannot tell from a crash. The words are looked for one level deeper first,
+                // because a clickable row often keeps its text in a child that is clickable too.
+                val speaksSomething = ownLabel(node) != null ||
+                    labelBelow(node) != null ||
+                    roleTokenOf(node) != null ||
+                    node.isCheckable ||
+                    node.isEditable ||
+                    hasRange(node)
+                if (speaksSomething) {
+                    addItem(out, node)
+                    added = true
+                    if (ownLabel(node) == null) {
+                        DiagnosticLog.add("items: words found below: " + describeNodeForLog(node))
+                    }
+                } else {
+                    DiagnosticLog.add(
+                        "items: skipped an empty container: " + describeNodeForLog(node) +
+                            " children=" + node.childCount +
+                            " first=" + childSummary(node),
+                    )
+                }
+            }
         } else if (!insideActionable && ownLabel(node) != null) {
             if (looksLikeAggregate(node)) {
                 // The node's words are only its children's words. Focusing it reads the whole
@@ -1508,6 +1554,7 @@ class ReaderService : AccessibilityService() {
                 DiagnosticLog.add("items: skipped a container: " + describeNodeForLog(node))
             } else {
                 addItem(out, node)
+                added = true
             }
         }
 
@@ -1519,7 +1566,10 @@ class ReaderService : AccessibilityService() {
                 null
             } ?: continue
             budget[0]++
-            collect(child, out, insideActionable || actionable, depth + 1, budget)
+            // Only a stop that was actually added hides what is inside it. A skipped container
+            // leaves its children to be stops of their own, which is how a silent row is replaced
+            // by the words it was hiding.
+            collect(child, out, insideActionable || added, depth + 1, budget)
         }
     }
 
@@ -1775,6 +1825,45 @@ class ReaderService : AccessibilityService() {
         return limit(text.substring(from, to))
     }
 
+    /**
+     * One tone for the stop a finger or a swipe has just landed on.
+     *
+     * The tone is chosen from the role, and its job is to arrive before the words: a button is a
+     * click, a link two rising notes, a heading one longer low note. When the role has not changed
+     * the tone is the quiet tick, because the same sound twice in a row says nothing. The first
+     * and last stop of a screen, and entering or leaving a list, have their own sounds, which is
+     * the information the words do not carry.
+     */
+    private fun playStopSound(node: AccessibilityNodeInfo, index: Int = -1, total: Int = -1) {
+        val role = roleTokenOf(node) ?: "plain"
+        val inList = placementOf(node) != null
+        val previousRole = lastStopRole
+        val previousInList = lastStopInList
+        lastStopRole = role
+        lastStopInList = inList
+
+        val now = SystemClock.elapsedRealtime()
+        // A finger and the focus event it causes are one landing, not two.
+        if (role == previousRole && now - lastStopSoundAt < SOUND_REPEAT_MS) return
+        lastStopSoundAt = now
+
+        val res = when {
+            index == 0 && total > 1 -> R.raw.earcon_first
+            index > 0 && index == total - 1 -> R.raw.earcon_last
+            inList && previousInList == false -> R.raw.earcon_list_enter
+            previousInList == true && !inList -> R.raw.earcon_list_leave
+            role == previousRole -> R.raw.earcon_tick
+            else -> Earcons.resForRole(role)
+        }
+        Earcons.play(res)
+    }
+
+    /** Keep the tones at the speech volume NVDA holds, so the user has one volume, not two. */
+    private fun refreshEarconVolume() {
+        Earcons.setEnabled(SoundPrefs.enabled(this))
+        Earcons.refreshFromReader()
+    }
+
     private fun speak(text: String?) {
         if (text.isNullOrBlank()) return
         lastSpoken = text
@@ -1821,10 +1910,10 @@ class ReaderService : AccessibilityService() {
         val label = if (node.isPassword) {
             getString(R.string.reader_password)
         } else {
-            ownLabel(node) ?: descendantText(node)
+            ownLabel(node) ?: descendantText(node) ?: labelBelow(node)
         }
 
-        val parts = ArrayList<String>(3)
+        val parts = ArrayList<String>(5)
         if (!label.isNullOrBlank()) parts.add(label)
 
         // A row that owns a switch is one stop now, so the switch's role and state have to be
@@ -1833,9 +1922,9 @@ class ReaderService : AccessibilityService() {
 
         // Some apps already say the role in the label. Saying it again is what made it read
         // "button, button": the element keeps its own words, and we only add what is missing.
-        val role = roleOf(node) ?: innerSwitch?.let { roleOf(it) }
-        if (role != null && !mentions(label, role)) {
-            parts.add(role)
+        val roleName = roleNameOf(node) ?: innerSwitch?.let { roleNameOf(it) }
+        if (roleName != null && !mentions(label, roleName)) {
+            parts.add(roleTextOf(node) ?: roleName)
         } else if (parts.isEmpty() && node.isClickable) {
             parts.add(getString(R.string.reader_role_button))
         }
@@ -1848,9 +1937,21 @@ class ReaderService : AccessibilityService() {
                 parts.add(if (stateCarrier.isChecked) checked else unchecked)
             }
         }
+        // A tab says whether it is the one showing. Nothing else uses "selected" here, so a list
+        // row does not start announcing a word it never did.
+        if (roleTokenOf(node) == "tab" && node.isSelected) {
+            parts.add(getString(R.string.reader_state_selected))
+        }
+        // Only a node that offers to expand or collapse can be either, which keeps the word off
+        // every ordinary row.
+        val expandState = expandStateOf(node)
+        if (expandState != null) parts.add(expandState)
         if (!node.isEnabled && !mentions(label, getString(R.string.reader_state_disabled))) {
             parts.add(getString(R.string.reader_state_disabled))
         }
+        // Position last, the way NVDA says it: name, role, state, then where it sits.
+        val position = positionOf(node)
+        if (position != null) parts.add(position)
 
         return limit(parts.joinToString(separator))
     }
@@ -1907,6 +2008,63 @@ class ReaderService : AccessibilityService() {
             if (label != null) parts.add(label)
             gather(child, parts, depth + 1, budget)
         }
+    }
+
+    /**
+     * The first words anywhere below a node, including inside controls that gather() steps over.
+     *
+     * A clickable row whose text sits in a clickable child used to come out with no label at all,
+     * which made a stop that said only its role: in Settings that was three stops in a row with
+     * nothing in them. This is the last resort, after the node's own label and its plain children.
+     */
+    private fun labelBelow(node: AccessibilityNodeInfo): String? {
+        val parts = ArrayList<String>(1)
+        collectLabelBelow(node, parts, 0, intArrayOf(0))
+        return parts.firstOrNull()
+    }
+
+    private fun collectLabelBelow(
+        node: AccessibilityNodeInfo,
+        out: MutableList<String>,
+        depth: Int,
+        budget: IntArray
+    ) {
+        if (out.isNotEmpty() || depth >= MAX_LABEL_DEPTH || budget[0] >= MAX_LABEL_NODES) return
+        for (index in 0 until node.childCount) {
+            if (out.isNotEmpty() || budget[0] >= MAX_LABEL_NODES) return
+            val child = try {
+                node.getChild(index)
+            } catch (t: Throwable) {
+                null
+            } ?: continue
+            budget[0]++
+            val visible = try {
+                child.isVisibleToUser
+            } catch (t: Throwable) {
+                false
+            }
+            if (!visible) continue
+            val label = ownLabel(child)
+            if (label != null) {
+                out.add(label)
+                return
+            }
+            collectLabelBelow(child, out, depth + 1, budget)
+        }
+    }
+
+    /** The classes of the first few children, so a skipped container says what it was hiding. */
+    private fun childSummary(node: AccessibilityNodeInfo): String {
+        val names = ArrayList<String>(3)
+        for (index in 0 until minOf(node.childCount, 3)) {
+            val child = try {
+                node.getChild(index)
+            } catch (t: Throwable) {
+                null
+            } ?: continue
+            names.add(classNameOf(child))
+        }
+        return if (names.isEmpty()) "none" else names.joinToString(",")
     }
 
     /** A dialog is read whole: its text and its buttons, in order, so nothing is left out. */
@@ -1971,21 +2129,338 @@ class ReaderService : AccessibilityService() {
     )
 
     private fun isActionable(node: AccessibilityNodeInfo): Boolean =
-        node.isClickable || node.isLongClickable || node.isCheckable || node.isEditable
+        node.isClickable || node.isLongClickable || node.isCheckable || node.isEditable || hasRange(node)
 
-    private fun roleOf(node: AccessibilityNodeInfo): String? {
-        val name = node.className?.toString()
-        if (name != null) {
-            when {
-                name.contains("CheckBox") -> return getString(R.string.reader_role_checkbox)
-                name.contains("RadioButton") -> return getString(R.string.reader_role_radio)
-                name.contains("Switch") || name.contains("ToggleButton") ->
-                    return getString(R.string.reader_role_switch)
-                name.contains("EditText") -> return getString(R.string.reader_role_edit)
-                name.endsWith("Button") -> return getString(R.string.reader_role_button)
+    /**
+     * A slider or a progress bar is a control even when nothing on it can be clicked: it carries a
+     * range and answers "set progress". The volume panel's seek bar is exactly this case, and
+     * without it a slider is not a stop at all and its percentage can never be heard.
+     */
+    private fun hasRange(node: AccessibilityNodeInfo): Boolean {
+        val range = try {
+            node.rangeInfo
+        } catch (t: Throwable) {
+            null
+        }
+        if (range != null) return true
+        return try {
+            node.actionList.any {
+                it.id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id
+            }
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * What a node is, as a stable token for the log: never a translated word, so a report from an
+     * Arabic phone reads the same as one from an English phone.
+     *
+     * Order matters. A heading that is also clickable is a heading, a tab that is also checkable is
+     * a tab, and an icon button stays a button rather than becoming an image.
+     */
+    private fun roleTokenOf(node: AccessibilityNodeInfo): String? {
+        val name = try {
+            node.className?.toString().orEmpty()
+        } catch (t: Throwable) {
+            ""
+        }
+        val described = roleFromExtras(node)
+        if (isHeadingNode(node)) return "heading"
+        if (name.contains("Link", true) || described.contains("link", true)) return "link"
+        // Only a TabView is a tab: TabLayout and TabWidget are the strip that holds them.
+        if (name.endsWith("TabView", true) || described.contains("tab", true)) return "tab"
+        if (name.contains("SeekBar", true) || name.contains("Slider", true) ||
+            described.contains("slider", true)
+        ) {
+            return "slider"
+        }
+        if (name.contains("ProgressBar", true) || described.contains("progress", true)) return "progress"
+        if (name.contains("CheckBox", true)) return "checkbox"
+        if (name.contains("RadioButton", true)) return "radio"
+        if (name.contains("Switch", true) || name.contains("ToggleButton", true)) return "switch"
+        if (name.contains("EditText", true) || node.isEditable) return "edit"
+        // An image is only an image when nothing can be done with it; an ImageButton is a button.
+        if (!node.isClickable && !name.contains("ImageButton", true) &&
+            (name.contains("ImageView", true) || described.contains("image", true))
+        ) {
+            return "image"
+        }
+        if (name.endsWith("Button")) return "button"
+        return null
+    }
+
+    /** The token above, in the phone's language, without a level or a percentage. */
+    private fun roleNameOf(node: AccessibilityNodeInfo): String? = when (roleTokenOf(node)) {
+        "heading" -> getString(R.string.reader_role_heading)
+        "link" -> getString(R.string.reader_role_link)
+        "tab" -> getString(R.string.reader_role_tab)
+        "slider" -> getString(R.string.reader_role_slider)
+        "progress" -> getString(R.string.reader_role_progress)
+        "image" -> getString(R.string.reader_role_image)
+        "checkbox" -> getString(R.string.reader_role_checkbox)
+        "radio" -> getString(R.string.reader_role_radio)
+        "switch" -> getString(R.string.reader_role_switch)
+        "edit" -> getString(R.string.reader_role_edit)
+        "button" -> getString(R.string.reader_role_button)
+        else -> null
+    }
+
+    /**
+     * The role as the user hears it, with the detail that belongs to it: a heading's level, a
+     * slider's or a progress bar's percentage. Android gives no heading level of its own, so the
+     * level is spoken only when the app publishes one in the node's extras; the rest of the time
+     * the role is the plain word, which is what TalkBack says too.
+     */
+    private fun roleTextOf(node: AccessibilityNodeInfo): String? {
+        val name = roleNameOf(node) ?: return null
+        val token = roleTokenOf(node)
+        if (token == "heading") {
+            val level = headingLevelOf(node)
+            if (level > 0) return getString(R.string.reader_role_heading_level, level)
+            return name
+        }
+        if (token == "slider" || token == "progress") {
+            val percent = percentOf(node)
+            if (percent >= 0) {
+                return if (token == "slider") {
+                    getString(R.string.reader_role_slider_percent, percent)
+                } else {
+                    getString(R.string.reader_role_progress_percent, percent)
+                }
             }
         }
-        return if (node.isEditable) getString(R.string.reader_role_edit) else null
+        return name
+    }
+
+    /** A heading is a heading either by the node flag or by its place in a collection. */
+    private fun isHeadingNode(node: AccessibilityNodeInfo): Boolean {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28 && node.isHeading) return true
+        } catch (t: Throwable) {
+            // Older Android, or a node that refuses the call: fall through to the collection flag.
+        }
+        val item = try {
+            node.collectionItemInfo
+        } catch (t: Throwable) {
+            null
+        } ?: return false
+        return try {
+            item.isHeading
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    /** The heading level, when the app publishes one. Android's own API has no level at all. */
+    private fun headingLevelOf(node: AccessibilityNodeInfo): Int {
+        val extras = try {
+            node.extras
+        } catch (t: Throwable) {
+            null
+        } ?: return 0
+        for (key in extras.keySet()) {
+            val lower = key.lowercase()
+            if (!lower.contains("heading") || !lower.contains("level")) continue
+            when (val value = extras.get(key)) {
+                is Int -> return value
+                is String -> return value.toIntOrNull() ?: 0
+                is Double -> return value.toInt()
+                is Float -> return value.toInt()
+            }
+        }
+        return 0
+    }
+
+    /** How far through its range a node sits, as a percentage. -1 when the range is unknown. */
+    private fun percentOf(node: AccessibilityNodeInfo): Int {
+        val range = try {
+            node.rangeInfo
+        } catch (t: Throwable) {
+            null
+        } ?: return -1
+        if (range.type == AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INDETERMINATE) return -1
+        if (range.type == AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT) {
+            return range.current.toInt().coerceIn(0, 100)
+        }
+        val min = range.min
+        val max = range.max
+        if (max <= min) return -1
+        val percent = ((range.current - min) * 100f / (max - min)).toInt()
+        return percent.coerceIn(0, 100)
+    }
+
+    /**
+     * Where a node sits in its collection. Android keeps the item's index on the item and the counts
+     * on the container, so "3 of 12" needs both, and the two can be several levels apart.
+     */
+    private class Placement(val index: Int, val count: Int, val byColumn: Boolean)
+
+    /** The node that carries the collection item: the node itself, or the first one below it. */
+    private fun itemNodeOf(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val own = try {
+            node.collectionItemInfo
+        } catch (t: Throwable) {
+            null
+        }
+        if (own != null) return node
+        return descendantItemNode(node)
+    }
+
+    /**
+     * A stop is often the clickable row wrapper while the collection item sits on a child, so the
+     * search goes a few levels down. Bounded by node count, because a wide screen has hundreds.
+     */
+    private fun descendantItemNode(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var level = ArrayList<AccessibilityNodeInfo>()
+        level.add(node)
+        var depth = 0
+        var visited = 0
+        while (level.isNotEmpty() && depth < MAX_LABEL_DEPTH && visited < MAX_LABEL_NODES) {
+            val next = ArrayList<AccessibilityNodeInfo>()
+            for (current in level) {
+                for (index in 0 until current.childCount) {
+                    val child = try {
+                        current.getChild(index)
+                    } catch (t: Throwable) {
+                        null
+                    } ?: continue
+                    visited++
+                    if (visited >= MAX_LABEL_NODES) break
+                    val visible = try {
+                        child.isVisibleToUser
+                    } catch (t: Throwable) {
+                        false
+                    }
+                    if (!visible) continue
+                    val info = try {
+                        child.collectionItemInfo
+                    } catch (t: Throwable) {
+                        null
+                    }
+                    if (info != null) return child
+                    next.add(child)
+                }
+            }
+            level = next
+            depth++
+        }
+        return null
+    }
+
+    /** The collection above an item: the counts live on the container, not on the item. */
+    private fun collectionAbove(item: AccessibilityNodeInfo): AccessibilityNodeInfo.CollectionInfo? {
+        var current = try {
+            item.parent
+        } catch (t: Throwable) {
+            null
+        }
+        var depth = 0
+        while (current != null && depth <= MAX_COLLECTION_ANCESTOR_DEPTH) {
+            val info = try {
+                current.collectionInfo
+            } catch (t: Throwable) {
+                null
+            }
+            if (info != null) return info
+            current = try {
+                current.parent
+            } catch (t: Throwable) {
+                null
+            }
+            depth++
+        }
+        return null
+    }
+
+    private fun placementOf(node: AccessibilityNodeInfo): Placement? {
+        val itemNode = itemNodeOf(node) ?: return null
+        val info = try {
+            itemNode.collectionItemInfo
+        } catch (t: Throwable) {
+            null
+        } ?: return null
+        val collection = collectionAbove(itemNode) ?: return null
+        val rows = collection.rowCount
+        if (rows > 1 && info.rowIndex >= 0) return Placement(info.rowIndex + 1, rows, false)
+        val columns = collection.columnCount
+        if (columns > 1 && info.columnIndex >= 0) return Placement(info.columnIndex + 1, columns, true)
+        return null
+    }
+
+    /** "3 of 12", from the collection the node belongs to. Nothing when the count is unknown. */
+    private fun positionOf(node: AccessibilityNodeInfo): String? {
+        val placement = placementOf(node) ?: return null
+        return getString(R.string.reader_position, placement.index, placement.count)
+    }
+
+    /**
+     * The raw signal for the log, so one export says why a position is missing instead of a theory:
+     * "-" no item at all, "item/nocoll" an item with no container count, "item/count1" a container
+     * that reports one row, "3/14" a working position, with a trailing c when it is a column.
+     */
+    private fun positionTokenOf(node: AccessibilityNodeInfo): String {
+        val itemNode = itemNodeOf(node) ?: return "-"
+        val info = try {
+            itemNode.collectionItemInfo
+        } catch (t: Throwable) {
+            null
+        } ?: return "item/noinfo"
+        val collection = collectionAbove(itemNode) ?: return "item/nocoll"
+        val rows = collection.rowCount
+        if (rows > 1 && info.rowIndex >= 0) return (info.rowIndex + 1).toString() + "/" + rows
+        val columns = collection.columnCount
+        if (columns > 1 && info.columnIndex >= 0) {
+            return (info.columnIndex + 1).toString() + "/" + columns + "c"
+        }
+        return "item/count1"
+    }
+
+    /**
+     * Expanded or collapsed, from the action the node offers: a node that offers to expand is
+     * collapsed, one that offers to collapse is expanded. Android has no state flag for this.
+     */
+    private fun expandStateOf(node: AccessibilityNodeInfo): String? {
+        var collapsed = false
+        var expanded = false
+        try {
+            for (action in node.actionList) {
+                when (action.id) {
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND.id -> collapsed = true
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE.id -> expanded = true
+                }
+            }
+        } catch (t: Throwable) {
+            return null
+        }
+        return when {
+            expanded -> getString(R.string.reader_state_expanded)
+            collapsed -> getString(R.string.reader_state_collapsed)
+            else -> null
+        }
+    }
+
+    /**
+     * What the app calls this element, when it says anything. Android has no role-description field
+     * on a node, so this reads the extras the app or the web engine may have filled in, and stays
+     * silent when they are empty.
+     */
+    private fun roleFromExtras(node: AccessibilityNodeInfo): String {
+        val extras = try {
+            node.extras
+        } catch (t: Throwable) {
+            null
+        } ?: return ""
+        for (key in extras.keySet()) {
+            if (!key.contains("role", true)) continue
+            val value = try {
+                extras.get(key)?.toString().orEmpty()
+            } catch (t: Throwable) {
+                ""
+            }
+            if (value.isNotBlank()) return value
+        }
+        return ""
     }
 
     /** The actions a node says it supports. A refusal is predictable from this list. */
@@ -2237,6 +2712,16 @@ class ReaderService : AccessibilityService() {
         const val MAX_AGGREGATE_DEPTH = 3
         const val MAX_CONTAINER_LOG_CHILDREN = 3
         const val MAX_TRACKED_WINDOWS = 64
+
+        /** How long the same role is treated as one landing rather than two. */
+        const val SOUND_REPEAT_MS = 250L
+
+        /** How far up a list item is searched for the collection that holds its count. */
+        const val MAX_COLLECTION_ANCESTOR_DEPTH = 4
+
+        /** How deep and how wide the search for a stop's words goes when it has none of its own. */
+        const val MAX_LABEL_DEPTH = 6
+        const val MAX_LABEL_NODES = 200
 
         /** How many candidates one scroll may try, so a report stays readable. */
         const val MAX_SCROLL_ATTEMPTS = 4

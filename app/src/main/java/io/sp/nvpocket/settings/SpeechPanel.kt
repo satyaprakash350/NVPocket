@@ -450,6 +450,19 @@ object SpeechPanel {
         }
         add(modesButton)
 
+        // The port's own screen, reachable from here as well: a user who wants the tones quieter
+        // or off will look in Speech first.
+        add(
+            SettingsControls.actionButton(
+                context,
+                context.getString(R.string.nvda_preferences_sounds),
+            ) {
+                context.startActivity(
+                    android.content.Intent(context, NavigationSoundsActivity::class.java),
+                )
+            },
+        )
+
         return column
     }
 

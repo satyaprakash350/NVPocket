@@ -47,6 +47,33 @@ The Kotlin application, the accessibility service, the audio output, the add-on 
 plumbing, and the compatibility layer are written for this port and distributed under the same
 GPL v2 terms as the NVDA-derived code they work with.
 
+Navigation sounds
+-----------------
+Eleven of the tones that play when a finger or a swipe lands on an element - button, link, heading,
+edit field, tab, slider, progress bar, image, check box, radio button and switch - are taken
+unmodified from the default sound pack of the Navigation Sounds NVDA add-on:
+
+    Navigation Sounds, by Ahmed (ahmedthebest31)
+    https://github.com/ahmedthebest31/navsounds
+    commit fb7b3b272e5a1933c45166318308a3af5ad160e5, dated 2026-12-19
+    path in that repository: navsounds/globalPlugins/NavigationSounds/effects/navsounds/default/
+    Licence: GNU General Public License version 2, the licence of that project (its LICENSE file).
+    These files are redistributed here under the same GPL v2 as the rest of this port, and the
+    commit above is recorded so the provenance can be checked.
+
+What ships: app/src/main/res/raw/earcon_button.wav, earcon_link.wav, earcon_heading.wav,
+earcon_edit.wav, earcon_tab.wav, earcon_slider.wav, earcon_progress.wav, earcon_image.wav,
+earcon_checkbox.wav, earcon_radio.wav and earcon_switch.wav.
+
+The other five tones have no counterpart in that pack. The quiet tick for an unchanged role, the
+first-item and last-item blips, and the rising and falling pairs for entering and leaving a list
+are generated for this port by tools/make-earcons.py from a formula written for it, and they are
+this project's own work under the same GPL v2.
+
+No sound from that project's other packs is used: not TalkBack, not voiceover, not jieshuoSounds,
+not kf, and none of the typing packs. Those are named after other products and are not part of
+this app.
+
 Redistribution
 --------------
 Redistribution and modification of this work stay under the same licences: GPL v2 for the

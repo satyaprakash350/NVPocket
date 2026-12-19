@@ -52,6 +52,11 @@
             android:label="@string/nvda_preferences_title" />
 
         <activity
+            android:name="io.sp.nvpocket.settings.NavigationSoundsActivity"
+            android:exported="false"
+            android:label="@string/sounds_title" />
+
+        <activity
             android:name="io.sp.nvpocket.settings.AddonStoreActivity"
             android:exported="false"
             android:label="@string/nvda_store_title"

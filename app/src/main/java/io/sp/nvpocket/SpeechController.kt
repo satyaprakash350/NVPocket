@@ -89,6 +89,13 @@ class SpeechController(appContext: Context) {
     private val outstandingLock = Any()
     private var watchdogStarted = false
 
+    // The words of each utterance the engine has not finished, so a failed phrase can be repeated
+    // rather than lost. Bounded by the same map's lifetime: an entry is removed when the utterance
+    // ends, fails or is retried.
+    private val utteranceText = HashMap<String, String>()
+    private val utteranceTextLock = Any()
+    private val outputRetried = HashSet<String>()
+
     private val progressListener = object : UtteranceProgressListener() {
 
         override fun onStart(utteranceId: String?) {
@@ -96,11 +103,14 @@ class SpeechController(appContext: Context) {
         }
 
         override fun onDone(utteranceId: String?) {
+            forgetText(utteranceId.orEmpty())
+            clearOutputRetry(utteranceId.orEmpty())
             clearOutstanding(utteranceId.orEmpty())
             notifyPythonDone(utteranceId.orEmpty())
         }
 
         override fun onStop(utteranceId: String?, interrupted: Boolean) {
+            forgetText(utteranceId.orEmpty())
             clearOutstanding(utteranceId.orEmpty())
             notifyPythonDone(utteranceId.orEmpty())
         }
@@ -108,15 +118,27 @@ class SpeechController(appContext: Context) {
         @Suppress("DEPRECATION")
         override fun onError(utteranceId: String?) {
             DiagnosticLog.add("SPEECH onError id=$utteranceId")
+            forgetText(utteranceId.orEmpty())
             clearOutstanding(utteranceId.orEmpty())
             notifyPythonDone(utteranceId.orEmpty())
             requestRecovery()
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) {
-            DiagnosticLog.add("SPEECH onError id=$utteranceId code=$errorCode")
-            clearOutstanding(utteranceId.orEmpty())
-            notifyPythonDone(utteranceId.orEmpty())
+            val id = utteranceId.orEmpty()
+            DiagnosticLog.add("SPEECH onError id=$id code=$errorCode")
+            val text = forgetText(id)
+            clearOutstanding(id)
+            // -5 is ERROR_OUTPUT: the engine made the words but could not write them to the audio
+            // output, which is what the first phrase after boot hits when the audio route is not up
+            // yet. Rebuilding the engine for that throws away a working engine and loses the
+            // phrase with it, so the same phrase is spoken once more after a short delay instead.
+            if (errorCode == TextToSpeech.ERROR_OUTPUT && text != null && markOutputRetry(id)) {
+                DiagnosticLog.add("SPEECH output failure, repeating the phrase once")
+                mainHandler.postDelayed({ speak(text, true, id) }, OUTPUT_RETRY_MS)
+                return
+            }
+            notifyPythonDone(id)
             requestRecovery()
         }
     }
@@ -127,6 +149,31 @@ class SpeechController(appContext: Context) {
             Python.getInstance().getModule("reader").callAttr("on_speech_done", utteranceId)
         } catch (ignored: Throwable) {
         }
+    }
+
+    /** The words of an utterance, kept only until it ends, so a failed phrase can be repeated. */
+    private fun rememberText(utteranceId: String, text: String) {
+        if (utteranceId.isEmpty()) return
+        synchronized(utteranceTextLock) {
+            if (utteranceText.size > MAX_REMEMBERED_UTTERANCES) utteranceText.clear()
+            utteranceText[utteranceId] = text
+        }
+    }
+
+    private fun forgetText(utteranceId: String): String? {
+        if (utteranceId.isEmpty()) return null
+        return synchronized(utteranceTextLock) { utteranceText.remove(utteranceId) }
+    }
+
+    /**
+     * True the first time only, so a phrase is repeated once and never in a loop. The mark is
+     * cleared when the utterance finishes, which is the only way it can be repeated again.
+     */
+    private fun markOutputRetry(utteranceId: String): Boolean =
+        synchronized(utteranceTextLock) { outputRetried.add(utteranceId) }
+
+    private fun clearOutputRetry(utteranceId: String) {
+        synchronized(utteranceTextLock) { outputRetried.remove(utteranceId) }
     }
 
     fun attach(onReady: () -> Unit) {
@@ -402,6 +449,7 @@ class SpeechController(appContext: Context) {
         }
 
         noteProgress(utteranceId)
+        rememberText(utteranceId, text)
         Log.i(TAG, "speak() engine result=$result length=${text.length} id=$utteranceId")
     }
 
@@ -730,6 +778,12 @@ class SpeechController(appContext: Context) {
         const val RECOVERY_WINDOW_MS = 30000L
         const val RETRY_DELAY_MS = 2000L
         const val INIT_TIMEOUT_MS = 6000L
+
+        /** How long to wait before repeating a phrase the output could not carry. */
+        const val OUTPUT_RETRY_MS = 250L
+
+        /** How many unfinished utterances keep their words, for a repeat after an output failure. */
+        const val MAX_REMEMBERED_UTTERANCES = 8
         const val MAX_PENDING_UTTERANCES = 8
         const val VOICE_LIST_TIMEOUT_MS = 2000L
 

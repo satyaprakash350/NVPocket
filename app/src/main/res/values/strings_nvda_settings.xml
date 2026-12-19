@@ -16,6 +16,12 @@
     <string name="nvda_preferences_title">Preferences</string>
     <string name="nvda_preferences_settings">Settings...</string>
     <string name="nvda_preferences_gestures">Customize NVDA gestures...</string>
+    <!-- This port's own screen, not an NVDA category: NVDA has no navigation sounds option. -->
+    <string name="nvda_preferences_sounds">Navigation sounds...</string>
+    <string name="sounds_title">Navigation sounds</string>
+    <string name="sounds_enabled">Play a sound for the element you land on</string>
+    <string name="sounds_explanation">A short tone says what kind of thing you have landed on: a button, a link, a heading, an edit field, a tab, a slider, a progress bar or an image. A quiet tick means the element is the same kind as the one before it. The first and last item on a screen have their own short blip, and entering or leaving a list has a rising or a falling pair.</string>
+    <string name="sounds_volume_note">The sounds follow the speech volume you set in Speech, so there is one volume to adjust, not two.</string>
 
     <!-- Category titles -->
     <string name="nvda_category_general">General</string>
