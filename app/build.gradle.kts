@@ -50,8 +50,8 @@ android {
         applicationId = "io.sp.nvpocket"
         minSdk = 26 
         targetSdk = 36  
-        versionCode = 17
-        versionName = "2.5"
+        versionCode = 18
+        versionName = "2.6"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -94,16 +94,8 @@ android {
             resources.excludes.add("/META-INF/{AL2.0,LGPL2.1}")
             resources.excludes.add("META-INF/kotlinx_coroutines_core.version")
 
-            // The part below is only needed for compose builds.
-            // This packaging block is required to solve interdependency conflicts.
-            // They arise only when using local maven repo, so I suppose online repos have some way of solving such issues.
-
-            // Caused by: com.android.builder.merge.DuplicateRelativeFileException: 4 files found with path 'commonMain/default/linkdata/module' from inputs:
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\androidx\collection\collection\1.4.2\collection-1.4.2.jar
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\androidx\lifecycle\lifecycle-common\2.8.7\lifecycle-common-2.8.7.jar
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\androidx\annotation\annotation\1.8.1\annotation-1.8.1.jar
-            // - AndroidIDE\libs_source\gradle\localMvnRepository\org\jetbrains\kotlinx\kotlinx-coroutines-core\1.7.3\kotlinx-coroutines-core-1.7.3.jar
-            // And some others.
+            // Kotlin metadata files that more than one artifact ships. The first copy wins, and
+            // nothing in the app reads them at run time.
             resources.pickFirsts.add("nonJvmMain/default/linkdata/package_androidx/0_androidx.knm")
             resources.pickFirsts.add("nonJvmMain/default/linkdata/root_package/0_.knm")
             resources.pickFirsts.add("nonJvmMain/default/linkdata/module")
@@ -125,7 +117,7 @@ android {
     
     configurations.all {
         resolutionStrategy {
-            // Force the use of Kotlin stdlib 1.9.22 for all modules
+            // Force one Kotlin stdlib version for all modules.
             force("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.3.21")
             force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.3.21")

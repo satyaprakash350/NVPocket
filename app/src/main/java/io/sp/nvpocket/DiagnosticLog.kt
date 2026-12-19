@@ -26,9 +26,9 @@ object DiagnosticLog {
 
     // The log also lives in a file, because a blind user cannot be asked to save a report before
     // closing the app: the phone keeps the file and the last run for him, at a fixed path.
-    private const val LOG_DIR = "TalkingEye"
-    private const val LOG_FILE = "talking-eye-log.txt"
-    private const val PREVIOUS_FILE = "talking-eye-log-previous.txt"
+    private const val LOG_DIR = "NVPocket"
+    private const val LOG_FILE = "nvpocket-log.txt"
+    private const val PREVIOUS_FILE = "nvpocket-log-previous.txt"
     private const val FLUSH_EVERY = 20
 
     @Volatile
@@ -256,7 +256,7 @@ object DiagnosticLog {
 
         builder.append("\n== system log (own app) ==\n")
         builder.append(
-            readLogcat("-d", "-v", "time", "-s", "AndroidRuntime:E", "System.err:W", "TalkingEye:V")
+            readLogcat("-d", "-v", "time", "-s", "AndroidRuntime:E", "System.err:W", "NVPocket:V")
         )
 
         builder.append("\n== log ==\n")

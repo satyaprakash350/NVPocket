@@ -32,9 +32,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Android half of the reader. Everything Android-specific here comes from Talking Eye:
- * the touch-exploration model, the event queue, typing echo and swipe navigation.
- * NVDA itself stays responsible for turning text into speech.
+ * Android half of the reader. The Kotlin in this file was written for this port: the
+ * touch-exploration model, the event queue, typing echo and swipe navigation are the port's own
+ * Android layer, as LICENCES/NOTICE.txt says. NVDA itself stays responsible for turning text into
+ * speech.
  */
 class ReaderService : AccessibilityService() {
 
@@ -2193,16 +2194,16 @@ class ReaderService : AccessibilityService() {
 
     private companion object {
         // Same tag as SpeechController so both kinds of line reach the same log report.
-        const val TAG = "TalkingEye"
+        const val TAG = "NVPocket"
 
         /** When the start earcon last played, so a system rebind does not replay it. */
         @Volatile
         var lastStartSoundAt = 0L
 
-        const val NAV_THREAD_NAME = "talkingeye-nav"
+        const val NAV_THREAD_NAME = "nvpocket-nav"
         const val SAY_ALL_THREAD_NAME = "nvda-say-all"
         const val TYPING_DEDUPE_MS = 700L
-        const val CLIP_LABEL = "Talking Eye"
+        const val CLIP_LABEL = "NVPocket"
 
         const val MAX_ANNOUNCEMENT = 200
         const val MAX_DIALOG_CHARS = 400

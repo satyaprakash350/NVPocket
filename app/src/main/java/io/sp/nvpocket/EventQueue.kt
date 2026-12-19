@@ -117,7 +117,7 @@ class EventQueue(
     }
 
     private companion object {
-        const val TAG = "TalkingEye"
-        const val WORKER_NAME = "talkingeye-worker"
+        const val TAG = "NVPocket"
+        const val WORKER_NAME = "nvpocket-worker"
     }
 }

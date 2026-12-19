@@ -76,7 +76,7 @@ internal object AddonStore {
                 requestMethod = "GET"
                 // NVDA sends its version so the store can serve the right catalog; the same
                 // address already carries the version, and an honest agent string costs nothing.
-                setRequestProperty("User-Agent", "NVDA/2026.3.2 (Talking Eye Android port)")
+                setRequestProperty("User-Agent", "NVDA/2026.3.2 (NVPocket Android port)")
             }
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
@@ -184,7 +184,7 @@ internal object AddonStore {
                     connectTimeout = 20000
                     readTimeout = 120000
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "NVDA/2026.3.2 (Talking Eye Android port)")
+                    setRequestProperty("User-Agent", "NVDA/2026.3.2 (NVPocket Android port)")
                 }
                 val code = connection.responseCode
                 if (code != HttpURLConnection.HTTP_OK) {

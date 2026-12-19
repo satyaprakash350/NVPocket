@@ -206,6 +206,6 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val REQUEST_SAVE_REPORT = 1001
         const val REPORT_MIME_TYPE = "text/plain"
-        const val REPORT_FILE_PREFIX = "talking-eye-nvda-report"
+        const val REPORT_FILE_PREFIX = "nvpocket-report"
     }
 }

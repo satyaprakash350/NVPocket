@@ -1,4 +1,4 @@
-"""Entry point for NVDA inside the Talking Eye app on Android."""
+"""Entry point for NVDA inside the NVPocket app on Android."""
 
 import json
 import logging

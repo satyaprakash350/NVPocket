@@ -722,10 +722,10 @@ class SpeechController(appContext: Context) {
     }
 
     private companion object {
-        const val TAG = "TalkingEye"
+        const val TAG = "NVPocket"
         const val DIAGNOSTICS_ENABLED = false
-        const val DIAG_CLIP_LABEL = "talkingeye-diagnostic"
-        const val UTTERANCE_PREFIX = "talkingeye-"
+        const val DIAG_CLIP_LABEL = "nvpocket-diagnostic"
+        const val UTTERANCE_PREFIX = "nvpocket-"
         const val MAX_RECOVERY_ATTEMPTS = 3
         const val RECOVERY_WINDOW_MS = 30000L
         const val RETRY_DELAY_MS = 2000L

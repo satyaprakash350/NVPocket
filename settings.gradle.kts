@@ -14,6 +14,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Talking Eye NVDA"
+rootProject.name = "NVPocket"
 
 include(":app")

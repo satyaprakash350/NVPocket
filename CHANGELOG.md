@@ -1,7 +1,32 @@
 # Changelog - NVPocket
 
-Every entry is one APK that was built and, unless marked internal, sent to the phone. Version
-numbers and build numbers come from `app/build.gradle.kts`.
+Every entry describes one release. Version numbers and build numbers come from
+`app/build.gradle.kts`.
+
+## 2.6 - versionCode 18
+
+- The old working name is gone from everything a user or a developer can see. The log file the app
+  writes is `nvpocket-log.txt`, with `nvpocket-log-previous.txt` kept beside it, both in the folder
+  `NVPocket` (inside the app's private storage, and in Downloads after an export). A saved
+  diagnostic report is named `nvpocket-report-<date>.txt`. A log or report exported before this
+  release keeps the name it was saved with.
+- The add-on store identifies itself to NV Access as the NVPocket Android port, so nothing reaches
+  NVDA's add-on server under a name that is not this project's.
+- The project builds under the name NVPocket: `rootProject.name` is NVPocket, and the Python entry
+  point says so in its first line.
+- Nothing in the repository advertises the on-device tooling it was first built with: the two
+  no-op log sender entries are out of the manifest, and the pasted build error and a stale comment
+  are out of the Gradle file. The Android-side code comment now says plainly that the Android layer
+  was written for this port, which is what the notice says too.
+- The licence paperwork is easier to check. `LICENCES/NOTICE.txt` no longer talks about a source
+  handover: it names the upstream eSpeak NG commit the bundled speech library and data were built
+  from, which is the corresponding source the GPL v3 asks for. `LICENCES/GPL-2.0.txt` is now the
+  plain GPL v2 text, and NVDA's own licence file, which carries two additional exceptions, is kept
+  beside it as `LICENCES/NVDA-license.txt`. `LICENSE` now carries the copyright line of the port.
+- README.md has install steps for a phone, the signing certificate fingerprint so a download can be
+  checked, the real command count (59 commands over 48 gestures), and the Arabic interface
+  explained. BUILDING.md says plainly that your own debug key is fine unless you are replacing an
+  install of the published APK.
 
 ## 2.5 - versionCode 17
 
@@ -35,9 +60,9 @@ numbers and build numbers come from `app/build.gradle.kts`.
 - The swipe walk refuses the same kind of node: a non-actionable container whose words are only the
   words of the children inside it is no longer a stop.
 
-## 2.2 - internal, superseded by 2.3
+## 2.2 - never released, superseded by 2.3
 
-- First attempt at tightening the new-screen focus. Not shipped.
+- First attempt at tightening the new-screen focus. Never released.
 
 ## 2.1 - versionCode 13
 
@@ -115,9 +140,9 @@ numbers and build numbers come from `app/build.gradle.kts`.
   and `exit.wav`), played from the Kotlin side before Python exists. The start sound is skipped when
   the service is merely rebound within two seconds, the exit sound plays only when the reader is
   really switched off, and silent or vibrate mode adds a short vibration.
-- Contains the 1.3 fixes, which were built but never shipped.
+- Contains the 1.3 fixes, which were built but never released.
 
-## 1.3 - internal, superseded by 1.4
+## 1.3 - never released, superseded by 1.4
 
 - The NVDA menu no longer opens empty: the settings screen treated the menu's own top row as the
   root level and rendered nothing.
