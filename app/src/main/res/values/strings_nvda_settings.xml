@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NVDA settings window, English. The Arabic originals are in
+  values-ar/strings_nvda_settings.xml.
+  Category titles and control labels are NVDA's own English strings with the Windows
+  mnemonic marker "&" removed, because Android has no keyboard mnemonics. Reason
+  sentences are the only text a category that is not ported shows.
+-->
+<resources>
+
+    <!-- Window and buttons. OK and Cancel reuse strings_reader.xml. -->
+    <string name="nvda_settings_title">NVDA settings</string>
+    <string name="nvda_settings_apply">Apply</string>
+
+    <!-- Preferences menu -->
+    <string name="nvda_preferences_title">Preferences</string>
+    <string name="nvda_preferences_settings">Settings...</string>
+    <string name="nvda_preferences_gestures">Customize NVDA gestures...</string>
+
+    <!-- Category titles -->
+    <string name="nvda_category_general">General</string>
+    <string name="nvda_category_braille">Braille</string>
+    <string name="nvda_category_audio">Audio</string>
+    <string name="nvda_category_privacy_security">Privacy and Security</string>
+    <string name="nvda_category_vision">Vision</string>
+    <string name="nvda_category_magnifier">Magnifier</string>
+    <string name="nvda_category_mouse">Mouse</string>
+    <string name="nvda_category_touch_interaction">Touch Interaction</string>
+    <string name="nvda_category_review_cursor">Review Cursor</string>
+    <string name="nvda_category_object_presentation">Object Presentation</string>
+    <string name="nvda_category_input_composition">Input Composition</string>
+    <string name="nvda_category_browse_mode">Browse Mode</string>
+    <string name="nvda_category_document_formatting">Document Formatting</string>
+    <string name="nvda_category_document_navigation">Document Navigation</string>
+    <string name="nvda_category_math">Math</string>
+    <string name="nvda_category_addon_store">Add-on Store...</string>
+    <string name="nvda_category_remote_access">Remote Access</string>
+    <string name="nvda_category_windows_ocr">Windows OCR</string>
+    <string name="nvda_category_advanced">Advanced</string>
+
+    <!-- Status wording: "Not ported yet" / "Not applicable". -->
+    <string name="nvda_status_not_ported">Not ported yet</string>
+    <string name="nvda_status_not_applicable">Not applicable</string>
+
+    <!-- Reasons. -->
+    <string name="nvda_reason_general">Language, save configuration on exit, check for updates.</string>
+    <string name="nvda_reason_braille">No braille output and no braille input.</string>
+    <string name="nvda_reason_audio">Ducking other apps, audio splitting, output device.</string>
+    <string name="nvda_reason_privacy_security">Not ported yet.</string>
+    <string name="nvda_reason_vision">Visual highlighting and screen curtain.</string>
+    <string name="nvda_reason_magnifier">Magnification.</string>
+    <string name="nvda_reason_mouse">Android has no mouse.</string>
+    <string name="nvda_reason_touch_interaction">NVDA\'s four touch modes.</string>
+    <string name="nvda_reason_review_cursor">The review cursor itself is not present.</string>
+    <string name="nvda_reason_object_presentation">What this port announces about roles and states is built in Kotlin, not in NVDA settings.</string>
+    <string name="nvda_reason_input_composition">Specific to typing Asian characters.</string>
+    <string name="nvda_reason_browse_mode">Browse mode and web navigation.</string>
+    <string name="nvda_reason_document_formatting">Not ported yet.</string>
+    <string name="nvda_reason_document_navigation">Not ported yet.</string>
+    <string name="nvda_reason_math">Reading mathematical content.</string>
+    <string name="nvda_reason_addon_store">Not ported yet: these are NVDA\'s update channel and update notification settings. The store itself works and opens from the add-on manager.</string>
+    <string name="nvda_reason_remote_access">Remote control.</string>
+    <string name="nvda_reason_windows_ocr">Specific to Windows.</string>
+    <string name="nvda_reason_advanced">Not ported yet.</string>
+
+    <!-- Speech panel: the 24 items in NVDA\'s order. -->
+    <string name="nvda_speech_change">Change...</string>
+    <string name="nvda_speech_voice">Voice</string>
+    <string name="nvda_speech_variant">Variant</string>
+    <string name="nvda_speech_rate">Rate</string>
+    <string name="nvda_speech_rate_boost">Rate boost</string>
+    <string name="nvda_speech_pitch">Pitch</string>
+    <string name="nvda_speech_volume">Volume</string>
+    <string name="nvda_speech_inflection">Inflection</string>
+    <string name="nvda_speech_auto_language">Automatic language switching (when supported)</string>
+    <string name="nvda_speech_auto_dialect">Automatic dialect switching (when supported)</string>
+    <string name="nvda_speech_report_language">Report language changes while reading</string>
+    <string name="nvda_speech_report_unsupported">Report when the text language is not supported by the current synthesizer</string>
+    <string name="nvda_speech_symbol_level">Punctuation/symbol level:</string>
+    <string name="nvda_speech_trust_voice">Trust the voice\'s language when processing characters and symbols</string>
+    <string name="nvda_speech_unicode_normalization">Unicode normalization</string>
+    <string name="nvda_speech_say_all_unit">Say all reads by</string>
+    <string name="nvda_speech_report_normalized">Report \"normalized\" when navigating by character if normalization happened</string>
+    <string name="nvda_speech_cldr">Unicode Consortium data (including emoji)</string>
+    <string name="nvda_speech_cap_pitch">Capital pitch change percentage</string>
+    <string name="nvda_speech_say_cap">Say \"cap\" before capitals</string>
+    <string name="nvda_speech_beep_caps">Beep for capitals</string>
+    <string name="nvda_speech_spelling">Use spelling functionality if supported</string>
+    <string name="nvda_speech_delayed_descriptions">Delayed character descriptions when moving the cursor</string>
+    <string name="nvda_speech_modes">Modes available when using the speech mode cycle command:</string>
+
+    <!-- Values of the speech panel\'s choice rows. -->
+    <string name="nvda_option_default">Default</string>
+    <string name="nvda_option_enabled">Enabled</string>
+    <string name="nvda_option_disabled">Disabled</string>
+    <string name="nvda_say_all_sentence">Sentence where possible</string>
+    <string name="nvda_say_all_paragraph">Paragraph</string>
+    <string name="nvda_say_all_line">Line</string>
+
+    <!-- App text: the reader refuses a speech mode cycle with fewer than two modes. -->
+    <string name="nvda_speech_modes_minimum">At least two speech modes must stay in the cycle.</string>
+
+    <!-- Keyboard panel: the 11 items in NVDA\'s order. -->
+    <string name="nvda_keyboard_layout">Keyboard layout:</string>
+    <string name="nvda_keyboard_speak_typed_characters">Speak typed characters:</string>
+    <string name="nvda_keyboard_speak_typed_words">Speak typed words:</string>
+    <string name="nvda_keyboard_speak_command_keys">Speak command keys</string>
+    <string name="nvda_keyboard_speech_interrupt_characters">Speech interrupt for typed characters</string>
+    <string name="nvda_keyboard_speech_interrupt_enter">Speech interrupt for Enter key</string>
+    <string name="nvda_keyboard_allow_skim_reading">Allow skim reading in say all</string>
+    <string name="nvda_keyboard_beep_lowercase_capslock">Beep for lowercase letters when Caps Lock is on</string>
+    <string name="nvda_keyboard_alert_spelling_errors">Alert for spelling errors while typing</string>
+    <string name="nvda_keyboard_handle_injected_keys">Handle keys injected by other applications</string>
+    <string name="nvda_keyboard_multi_press_timeout">Multiple key press timeout (milliseconds):</string>
+
+    <!-- Values of the keyboard panel\'s choice rows. -->
+    <string name="nvda_keyboard_layout_desktop">Desktop</string>
+    <string name="nvda_keyboard_layout_laptop">Laptop</string>
+    <string name="nvda_keyboard_echo_off">Off</string>
+    <string name="nvda_keyboard_echo_edit_controls">Only in edit controls</string>
+    <string name="nvda_keyboard_echo_always">Always</string>
+
+    <!-- Add-on store window. -->
+    <string name="nvda_store_title">Add-on Store...</string>
+    <string name="nvda_store_tab_installed">Installed add-ons</string>
+    <string name="nvda_store_tab_updatable">Updatable add-ons</string>
+    <string name="nvda_store_tab_available">Available add-ons</string>
+    <string name="nvda_store_tab_incompatible">Installed incompatible add-ons</string>
+    <string name="nvda_store_action_install">Install</string>
+    <string name="nvda_store_action_update">Update</string>
+    <string name="nvda_store_action_remove">Remove</string>
+    <string name="nvda_store_action_disable">Disable</string>
+    <string name="nvda_store_action_enable">Enable</string>
+    <string name="nvda_store_status">Status:</string>
+    <string name="nvda_store_details">More details:</string>
+    <string name="nvda_store_actions">Actions</string>
+    <string name="nvda_store_search">Search</string>
+    <string name="nvda_store_close">Close</string>
+
+</resources>

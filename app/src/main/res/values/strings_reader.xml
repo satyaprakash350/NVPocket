@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Interface text for the Android side. English is the default language; the Arabic
+  originals live in values-ar/strings_reader.xml.
+  Text that NVDA also has is NVDA's own English wording, so a user who knows NVDA on
+  Windows hears the same words here.
+-->
+<resources>
+
+    <string name="reader_role_button">button</string>
+    <string name="reader_role_checkbox">check box</string>
+    <string name="reader_role_radio">radio button</string>
+    <string name="reader_role_switch">switch</string>
+    <string name="reader_role_edit">edit field</string>
+
+    <string name="reader_state_checked">checked</string>
+    <string name="reader_state_unchecked">not checked</string>
+    <string name="reader_state_disabled">unavailable</string>
+
+    <string name="reader_password">password</string>
+
+    <string name="reader_separator">, </string>
+
+    <!-- From NVDA: "Speech" and "Keyboard" -->
+    <string name="ui_open_speech_settings">Speech</string>
+    <string name="ui_open_keyboard_settings">Keyboard</string>
+
+    <!-- App text -->
+    <string name="ui_service_on">Screen reader is running</string>
+    <string name="ui_service_off">Screen reader is off. Open accessibility settings and turn it on</string>
+    <string name="ui_open_accessibility">Open accessibility settings</string>
+    <string name="ui_save_report">Save diagnostic report</string>
+    <string name="ui_accessibility_missing">Accessibility settings are not available on this device</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_speech_title">Speech</string>
+    <string name="settings_keyboard_title">Keyboard</string>
+
+    <!-- From NVDA: "&Rate" and "Punctuation/symbol &level:" -->
+    <string name="settings_rate">Rate</string>
+    <string name="settings_symbol_level">Punctuation/symbol level</string>
+
+    <!-- From NVDA: pgettext("symbolLevel", ...) -->
+    <string name="settings_symbol_none">None</string>
+    <string name="settings_symbol_some">Some</string>
+    <string name="settings_symbol_most">Most</string>
+    <string name="settings_symbol_all">All</string>
+
+    <!-- From NVDA: "Speak typed &characters:" and "Speak typed &words:" -->
+    <string name="settings_echo_chars">Speak typed characters</string>
+    <string name="settings_echo_words">Speak typed words</string>
+
+    <!-- From NVDA: "&Pitch", "Say &cap before capitals", "&Beep for capitals" -->
+    <string name="settings_pitch">Pitch</string>
+    <string name="settings_say_cap">Say \"cap\" before capitals</string>
+    <string name="settings_beep_caps">Beep for capitals</string>
+
+    <!-- App text -->
+    <string name="settings_rate_value">%1$d of 100</string>
+    <string name="settings_close">Back</string>
+    <string name="settings_reader_off_warning">The screen reader is not running, so these settings will not take effect. Turn it on in accessibility settings first.</string>
+    <string name="settings_needs_reader">Turn the screen reader on first so the settings can work</string>
+
+
+    <!-- Synthesizer settings. Text that NVDA also has uses NVDA's own English wording. -->
+    <string name="settings_synth">Synthesizer</string>
+    <string name="settings_change">Change</string>
+    <string name="settings_voice">Voice</string>
+    <string name="settings_volume">Volume</string>
+    <string name="settings_auto_language">Automatic language switching (when supported)</string>
+    <string name="settings_auto_dialect">Automatic dialect switching (when supported)</string>
+
+    <!-- From NVDA: "Variant", "Rate boost", "Inflection", "Use &spelling functionality if supported",
+         "Capital pitch change percentage", "Speech &dictionaries", "&Default dictionary...",
+         "&Voice dictionary...", "&Temporary dictionary...", "&Punctuation/symbol pronunciation...",
+         "&Pattern", "&Replacement", "&Comment", "Type", "Case &sensitive", "&Add", "&Remove",
+         "Enabled", "&Symbol", "&Level", "&Filter by:", "&OK", "Cancel". Only the & is removed. -->
+    <string name="settings_variant">Variant</string>
+    <string name="settings_rate_boost">Rate boost</string>
+    <string name="settings_inflection">Inflection</string>
+    <string name="settings_spelling">Use spelling functionality if supported</string>
+    <string name="settings_cap_pitch">Capital pitch change percentage</string>
+    <string name="settings_dictionaries">Speech dictionaries</string>
+    <string name="settings_dictionary_default">Default dictionary...</string>
+    <string name="settings_dictionary_voice">Voice dictionary...</string>
+    <string name="settings_dictionary_temp">Temporary dictionary...</string>
+    <string name="settings_symbol_pronunciation">Punctuation/symbol pronunciation...</string>
+    <string name="settings_pattern">Pattern</string>
+    <string name="settings_replacement">Replacement</string>
+    <string name="settings_comment">Comment</string>
+    <string name="settings_type">Type</string>
+    <string name="settings_case_sensitive">Case sensitive</string>
+    <string name="settings_add">Add</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_enabled">Enabled</string>
+    <string name="settings_symbol">Symbol</string>
+    <string name="settings_level">Level</string>
+    <string name="settings_filter">Filter by:</string>
+    <string name="settings_ok">OK</string>
+    <string name="settings_cancel">Cancel</string>
+
+    <!-- App text -->
+    <string name="settings_no_results">No results</string>
+    <string name="settings_entry_count">%1$d entries</string>
+    <string name="settings_empty_dictionary">No entries yet</string>
+
+    <!-- App text: the gestures screen. Gesture names come from the gesture catalogue. -->
+    <string name="ui_open_gestures">Gestures</string>
+    <string name="settings_gestures_title">Gestures</string>
+    <string name="settings_reset_gestures">Reset gestures to defaults</string>
+    <string name="settings_gesture_unassigned">Unassigned</string>
+    <string name="settings_gestures_summary">%1$d gestures, %2$d available on this device</string>
+
+    <!-- From NVDA: "NVDA menu". The rest is app text. -->
+    <string name="ui_open_menu">NVDA menu</string>
+    <string name="settings_menu_title">NVDA menu</string>
+    <string name="settings_port_command"> (from this app)</string>
+
+    <!-- App text: the add-on manager. -->
+    <string name="settings_addons_title">Add-on manager</string>
+    <string name="settings_install_addon">Install add-on...</string>
+    <string name="settings_enable">Enable</string>
+    <string name="settings_disable">Disable</string>
+    <string name="settings_no_addons">No add-ons installed</string>
+    <string name="settings_addon_enabled">Enabled</string>
+    <string name="settings_addon_disabled">Disabled</string>
+    <string name="settings_report_language">Report language changes while reading</string>
+    <string name="settings_report_unsupported">Report when a language is not supported</string>
+    <string name="settings_delayed_char_desc">Delayed character descriptions when moving the cursor</string>
+    <string name="settings_speech_mode">Speech mode</string>
+    <string name="settings_cldr">Include Unicode Consortium data (including emoji) when processing characters and symbols</string>
+    <string name="settings_modern_regex">Use the modern regular expression engine in speech dictionaries</string>
+    <string name="settings_report_unsupported_speech">through speech</string>
+    <string name="settings_report_unsupported_beep">through beep</string>
+    <string name="settings_report_unsupported_off">off</string>
+    <string name="settings_store_open">Open add-on store</string>
+    <string name="settings_store_loading">Loading the add-on list from the NVDA add-on store...</string>
+    <string name="settings_store_reload">Refresh list</string>
+    <string name="settings_store_failed">Could not load the store: %1$s</string>
+    <string name="settings_store_empty">No add-ons are compatible with this version</string>
+    <string name="settings_store_summary">%1$d add-ons compatible with NVDA %2$s</string>
+    <string name="settings_store_row">%1$s, version %2$s, %3$s, %4$s channel</string>
+    <string name="settings_store_downloading">Downloading %1$s</string>
+    <string name="settings_store_installed">%1$s downloaded and installed</string>
+    <string name="settings_store_no_url">This add-on has no download link</string>
+    <string name="settings_install_confirm_title">Install add-on</string>
+    <string name="settings_install_confirm_ask">Are you sure you want to install this add-on?
+Install add-ons from trusted sources only.</string>
+    <string name="settings_install_details">%1$s (%2$s)
+Version: %3$s
+Description: %4$s
+Author: %5$s</string>
+    <string name="settings_install_yes">Install</string>
+    <string name="settings_install_no">Cancel</string>
+    <string name="settings_install_unreadable">Could not read the add-on\'s details</string>
+    <string name="reader_clipboard_empty">Clipboard is empty</string>
+    <string name="reader_no_selection">No text is selected</string>
+
+    <!-- App text: spoken messages the reader service produces itself. -->
+    <string name="reader_no_element">No element</string>
+    <string name="reader_no_scroll">Nothing to scroll</string>
+    <string name="reader_gesture_unavailable">This gesture is not available here</string>
+    <string name="reader_voice_on">Speech on</string>
+    <string name="reader_voice_off">Speech off</string>
+    <string name="reader_paused">Speech paused</string>
+    <string name="reader_resumed">Speech resumed</string>
+    <string name="reader_volume">Volume</string>
+    <string name="reader_time_date">Time and date</string>
+    <string name="reader_battery">Battery</string>
+    <string name="reader_submenu_suffix">%1$s, submenu</string>
+    <string name="reader_unavailable_suffix">%1$s: unavailable, %2$s</string>
+    <string name="reader_value">%1$s, %2$s</string>
+    <string name="reader_unknown_version">?</string>
+
+    <!-- App text: the diagnostic log. -->
+    <string name="log_export_missing">No log yet</string>
+    <string name="log_export_failed">Could not export the log</string>
+    <string name="log_export_header"># NVPocket log. It can contain app and file names that were opened, and error messages.\n# It does not contain the text read from the screen or what you type.\n</string>
+    <string name="log_export_done">Log saved to Downloads, folder NVPocket</string>
+
+    <!-- App text: the add-on store transport. -->
+    <string name="store_server_code">The server answered with code %1$d</string>
+    <string name="store_download_failed">Could not download the add-on, the server answered with code %1$d</string>
+    <string name="store_download_error">Could not download the add-on: %1$s</string>
+
+    <!-- App text: the settings ring. -->
+    <string name="ring_on">on</string>
+    <string name="ring_off">off</string>
+
+    <!-- App text: speech on and off announcements from the Android engine. -->
+    <string name="speech_started">NVPocket is on</string>
+    <string name="speech_stopped">NVPocket is off</string>
+    <string name="speech_init_failed">Could not start the speech engine: status %1$d</string>
+    <string name="speech_engines_found">Default: %1$s\n\nInstalled engines:\n%2$s</string>
+
+    <!-- Gesture catalogue: the seven groups, in TalkBack's own order. -->
+    <string name="gesture_group_one_finger">One finger</string>
+    <string name="gesture_group_two_direction">Two-direction gestures with one finger</string>
+    <string name="gesture_group_angle">Angle gestures with one finger</string>
+    <string name="gesture_group_two_finger">Two fingers</string>
+    <string name="gesture_group_three_finger">Three fingers</string>
+    <string name="gesture_group_four_finger">Four fingers</string>
+    <string name="gesture_group_fingerprint">Fingerprint sensor gestures</string>
+
+    <string name="gesture_unavailable_fingerprint">Works only on a fingerprint sensor, which is unreliable</string>
+    <string name="gesture_unavailable_android14">Needs Android 14 or later, and your device is older</string>
+
+    <!-- Gesture names, in TalkBack's own naming. -->
+    <string name="gesture_up">Swipe up</string>
+    <string name="gesture_down">Swipe down</string>
+    <string name="gesture_left">Swipe right</string>
+    <string name="gesture_right">Swipe left</string>
+    <string name="gesture_up_and_down">Swipe up then down</string>
+    <string name="gesture_down_and_up">Swipe down then up</string>
+    <string name="gesture_left_and_right">Swipe right then left</string>
+    <string name="gesture_right_and_left">Swipe left then right</string>
+    <string name="gesture_up_and_left">Swipe up then right</string>
+    <string name="gesture_up_and_right">Swipe up then left</string>
+    <string name="gesture_down_and_left">Swipe down then right</string>
+    <string name="gesture_down_and_right">Swipe down then left</string>
+    <string name="gesture_left_and_up">Swipe right then up</string>
+    <string name="gesture_left_and_down">Swipe right then down</string>
+    <string name="gesture_right_and_up">Swipe left then up</string>
+    <string name="gesture_right_and_down">Swipe left then down</string>
+    <string name="gesture_2finger_1tap">Two-finger tap</string>
+    <string name="gesture_2finger_2tap">Two-finger double tap</string>
+    <string name="gesture_2finger_2tap_hold">Two-finger double tap and hold</string>
+    <string name="gesture_2finger_3tap">Two-finger triple tap</string>
+    <string name="gesture_2finger_3tap_hold">Two-finger triple tap and hold</string>
+    <string name="gesture_2finger_swipe_up">Two-finger swipe up</string>
+    <string name="gesture_2finger_swipe_down">Two-finger swipe down</string>
+    <string name="gesture_2finger_swipe_left">Two-finger swipe right</string>
+    <string name="gesture_2finger_swipe_right">Two-finger swipe left</string>
+    <string name="gesture_3finger_1tap">Three-finger tap</string>
+    <string name="gesture_3finger_1tap_hold">Three-finger tap and hold</string>
+    <string name="gesture_3finger_2tap">Three-finger double tap</string>
+    <string name="gesture_3finger_2tap_hold">Three-finger double tap and hold</string>
+    <string name="gesture_3finger_3tap">Three-finger triple tap</string>
+    <string name="gesture_3finger_3tap_hold">Three-finger triple tap and hold</string>
+    <string name="gesture_3finger_swipe_up">Three-finger swipe up</string>
+    <string name="gesture_3finger_swipe_down">Three-finger swipe down</string>
+    <string name="gesture_3finger_swipe_left">Three-finger swipe right</string>
+    <string name="gesture_3finger_swipe_right">Three-finger swipe left</string>
+    <string name="gesture_4finger_1tap">Four-finger tap</string>
+    <string name="gesture_4finger_2tap">Four-finger double tap</string>
+    <string name="gesture_4finger_2tap_hold">Four-finger double tap and hold</string>
+    <string name="gesture_4finger_3tap">Four-finger triple tap</string>
+    <string name="gesture_4finger_swipe_up">Four-finger swipe up</string>
+    <string name="gesture_4finger_swipe_down">Four-finger swipe down</string>
+    <string name="gesture_4finger_swipe_left">Four-finger swipe right</string>
+    <string name="gesture_4finger_swipe_right">Four-finger swipe left</string>
+    <string name="gesture_fingerprint_up">Swipe up on the fingerprint sensor</string>
+    <string name="gesture_fingerprint_down">Swipe down on the fingerprint sensor</string>
+    <string name="gesture_fingerprint_left">Swipe right on the fingerprint sensor</string>
+    <string name="gesture_fingerprint_right">Swipe left on the fingerprint sensor</string>
+
+    <string name="speech_starting">Starting</string>
+
+</resources>

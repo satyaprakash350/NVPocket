@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NVPocket</string>
+
+    <string name="save_report_button">Save diagnostic report</string>
+    <string name="report_saved">Report saved</string>
+    <string name="report_save_failed">Could not save the report</string>
+    <string name="report_save_unsupported">This device has no save dialog</string>
+</resources>

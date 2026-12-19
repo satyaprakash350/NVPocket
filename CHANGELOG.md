@@ -1,0 +1,148 @@
+# Changelog - NVPocket
+
+Every entry is one APK that was built and, unless marked internal, sent to the phone. Version
+numbers and build numbers come from `app/build.gradle.kts`.
+
+## 2.5 - versionCode 17
+
+- The app is now called NVPocket and its application id is `io.sp.nvpocket`. The Kotlin package,
+  the Gradle namespace, the manifest, the accessibility service, the Python references to the Kotlin
+  bridges, the spoken strings in both languages and the documents all follow the new name. Because
+  the application id changed, this installs as a new app rather than replacing an earlier build.
+- The README says plainly that NVPocket is built on NVDA and is an independent project, not made,
+  endorsed or supported by NV Access.
+- A top-level `LICENSE` file carries the plain GNU GPL v2 text, and `LICENCES/NOTICE.txt` now records
+  where the Arabic interface strings come from: NVDA's own Arabic translation under GPL v2, and
+  TalkBack's Arabic gesture and action names under Apache 2.0.
+
+## 2.4 - versionCode 16
+
+- Two-finger vertical swipes on a home screen are now handed back to Android when no node on the
+  screen declares a scroll action. The launcher refuses every scroll action it is offered, and the
+  injected swipe was being cancelled before the launcher's own gesture handler saw it, so the app
+  list never opened. Handing the gesture back lets the launcher open it itself, and the same rule
+  covers two-finger swipe down for the notification shade.
+- One log line per stop on the swipe walk: class, window, package, role, label length, bounds and
+  the clickable and focusable flags. Never the text itself, so the log still holds no screen
+  content.
+
+## 2.3 - versionCode 15
+
+- A new screen no longer announces itself as one lump. The test for "is this a real element"
+  accepted any view that was focusable or had any action, which is nearly every view, so the window
+  root was chosen every time and the reader read the whole screen as one block. A node now has to
+  carry words of its own or be genuinely actionable, and containers are stepped over.
+- The swipe walk refuses the same kind of node: a non-actionable container whose words are only the
+  words of the children inside it is no longer a stop.
+
+## 2.2 - internal, superseded by 2.3
+
+- First attempt at tightening the new-screen focus. Not shipped.
+
+## 2.1 - versionCode 13
+
+- Stops within a window are ordered by where they sit on the screen, top to bottom then left to
+  right, instead of the app's internal tree order. The back arrow of a settings page now comes
+  before its content rather than after it. Windows keep their own order, so a dialog stays put.
+
+## 2.0 - versionCode 12
+
+- A control inside another control is one stop, not two. A clickable settings row and the switch
+  inside it used to be announced separately; the row wins and now carries the switch's role and its
+  on or off, so no information is lost.
+- A labelled node is skipped when the stop before it is its own parent carrying the same words,
+  which was the same paragraph being read twice.
+
+## 1.9 - versionCode 11
+
+- Swipe directions corrected. Android reports a finger travelling right, which the port mapped onto
+  TalkBack's gesture named "left" because TalkBack names a gesture by the direction the content
+  moves. That gesture defaulted to previous, so a right swipe went backwards. Right is now next and
+  left is previous, for one finger, three finger settings and four finger containers. The
+  two-finger page turn is unchanged, because there the finger moves the content and left is
+  forward. Only defaults changed; any assignment made in the gesture settings is kept.
+- A newly opened window puts accessibility focus on its first real element instead of leaving it to
+  Android, which was choosing the bottom navigation bar.
+
+## 1.8 - versionCode 10
+
+- The decision to hand a vertical two-finger swipe back to Android now uses the same search the
+  scroll itself uses. It used to look only at the focused row's immediate parents, so a list could
+  be declared unscrollable seconds after it had scrolled, and the gesture was handed back at
+  random.
+- Home screen page turning: a launcher is a pager, not a scroller, and refuses the four scroll
+  actions. The page actions (`ACTION_PAGE_LEFT` and `ACTION_PAGE_RIGHT`, 16908360 and 16908361) are
+  now tried as well, and a node that declares one counts as scrollable.
+
+## 1.7 - versionCode 9
+
+- One log line per candidate and action on a scroll: class, window id, package, action id and the
+  boolean that came back, so a refusal names itself.
+- Each candidate is refreshed before the action is sent, the active window's nodes are tried first,
+  and the candidate's own children are tried when it refuses, because the thing that really scrolls
+  is often a child of the thing that looks scrollable.
+
+## 1.6 - versionCode 8
+
+- Boot from 6.2 s to 1.6 s. The synthesizer is built once instead of twice (NVDA's
+  `speech.initialize()` already sets the configured synthesizer, so the explicit `setSynth` before
+  it was thrown away and rebuilt), and the driver no longer probes the engine for a "best voice" on
+  a first run, which cost two seconds of engine binding at every start.
+- Scroll search reports what it saw: number of windows, roots, the active window, the focused
+  class, and the candidate count with their classes.
+
+## 1.5.1 - versionCode 7
+
+- The Python boot clock resets on every boot. A service switched off and on again boots a second
+  time inside the same process, and the second boot would otherwise report the time since the first
+  one.
+- Each boot opens with "reader start() called" in the log, so two boots in one file are easy to
+  tell apart.
+
+## 1.5 - versionCode 6
+
+- Boot from 33.6 s to 6.2 s. The Android speech driver built its voice list by asking every
+  installed engine for its voices, two seconds each, and NVDA builds that list twice per boot. With
+  eight engines installed that was 32 seconds. The driver now asks only the current engine during a
+  boot and caches the answer; the full list is built on demand in the speech settings.
+- Python's log lines reached the log file for the first time. `DiagnosticLog.add` was a Kotlin
+  object method without `@JvmStatic`, so every call from Python raised and was swallowed: no boot
+  marks, no synthesizer results, no add-on lines had ever been recorded.
+
+## 1.4 - versionCode 5
+
+- NVDA's own start and exit sounds, taken unmodified from NVDA's source (`source/waves/start.wav`
+  and `exit.wav`), played from the Kotlin side before Python exists. The start sound is skipped when
+  the service is merely rebound within two seconds, the exit sound plays only when the reader is
+  really switched off, and silent or vibrate mode adds a short vibration.
+- Contains the 1.3 fixes, which were built but never shipped.
+
+## 1.3 - internal, superseded by 1.4
+
+- The NVDA menu no longer opens empty: the settings screen treated the menu's own top row as the
+  root level and rendered nothing.
+- Deeper scroll target search, a slower and longer injected swipe, the two page-turn directions
+  corrected, boot marks on both sides, and a short tone plus a "Starting" message while Python
+  boots.
+
+## 1.2 - versionCode 3
+
+- Scrolling: the scroll command asked the focused element for the four directional scroll actions,
+  which almost no view declares, and the code that would have handed the gesture back to Android
+  was never called. It now tries the node, then the action that kind of view declares, then the
+  window root, then injects a real swipe; a vertical swipe with nothing scrollable is handed back
+  so the notification shade works again.
+- The diagnostic report carries the speech state and the boot marks.
+
+## 1.1 - versionCode 2
+
+- Full English interface and the speech engine picker, so any text to speech engine installed on
+  the phone can be chosen, Eloquence included.
+- Slim build: eSpeak data trimmed to English and Hindi (383 files to 121, 28.9 MB to 1.05 MB) and
+  `useLegacyPackaging = true` to compress the native libraries, which took the APK from 46.8 MB to
+  20.6 MB.
+
+## 1.0 - versionCode 1
+
+- First build of the forwarded source, with no source changes at all: NVDA 2026.3.2 inside embedded
+  Python 3.13, the Kotlin accessibility service, eSpeak NG bundled.

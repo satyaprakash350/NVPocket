@@ -1,0 +1,41 @@
+# Android build outputs
+build/
+app/build/
+.gradle/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Machine-specific
+local.properties
+release.properties
+
+# Android Studio
+.idea/
+*.iml
+.DS_Store
+
+# Build products
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Python leftovers
+__pycache__/
+*.pyc
+
+# Logs
+*.log
+
+# Signing material never belongs in this repository. The debug key is delivered separately and
+# belongs at %USERPROFILE%\.android\debug.keystore on Windows. A key committed to git stays in
+# every clone for good, so these patterns are here to stop it happening by accident.
+keystore/
+*.keystore
+*.jks
+*.p12
+*.pfx
+release.properties
