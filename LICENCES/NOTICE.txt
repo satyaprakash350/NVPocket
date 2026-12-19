@@ -44,8 +44,8 @@ application are written for this port.
 Android-side code written for this port
 ---------------------------------------
 The Kotlin application, the accessibility service, the audio output, the add-on manager and store
-plumbing, and the compatibility layer are written for this port and distributed under the same
-GPL v2 terms as the NVDA-derived code they work with.
+plumbing, and the compatibility layer began as Ali Abdel Wahab's port of NVDA to Android, and are
+carried on here under the same GPL v2 terms as the NVDA-derived code they work with.
 
 Navigation sounds
 -----------------
@@ -74,8 +74,15 @@ No sound from that project's other packs is used: not TalkBack, not voiceover, n
 not kf, and none of the typing packs. Those are named after other products and are not part of
 this app.
 
+Original author
+---------------
+
+The base source of this project was written by Ali Abdel Wahab, who ported NVDA to Android. His
+community for modern screen-reading programs is at https://t.me/yuiopasr. This attribution, and the
+licence texts below, must travel with the code.
+        
 Redistribution
---------------
+--------    ------
 Redistribution and modification of this work stay under the same licences: GPL v2 for the
 NVDA-derived code and the port, GPL v3 for eSpeak NG and its data. Anyone who passes this on must
 pass on these licence texts and this notice with it.
