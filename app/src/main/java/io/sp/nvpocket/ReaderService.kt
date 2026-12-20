@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.SystemClock
 import android.content.Context
 import android.content.Intent
@@ -58,16 +59,6 @@ class ReaderService : AccessibilityService() {
     @Volatile
     private var voiceFeedback = true
 
-    /**
-     * True while a swipe this service sent is in flight.
-     *
-     * A swipe we inject comes back through the touch pipeline, and with touch exploration on it
-     * can reach onGesture as a one-finger swipe, which would move the focus instead of letting
-     * the app scroll. Gestures are ignored for as long as this is set.
-     */
-    @Volatile
-    private var injectingSwipe = false
-
     /** Set once Python has finished booting, so the slow-boot message stops being relevant. */
     @Volatile
     private var readerBooted = false
@@ -98,6 +89,18 @@ class ReaderService : AccessibilityService() {
     /** True while at least one finger is on the screen: the user is talking to the reader. */
     @Volatile
     private var fingerDown = false
+
+    /**
+     * Counters for the heartbeat: what the touch pipeline has actually delivered.
+     *
+     * A service can keep receiving window events while the system has stopped sending it gestures,
+     * and that used to be silent in the log. The heartbeat only reports; it changes nothing.
+     */
+    private var beatGestures = 0
+    private var beatTouches = 0
+    private var beatEvents = 0
+
+    private val uiHandler = Handler(Looper.getMainLooper())
 
     /** True while the proximity sensor is covered, which means the reader keeps quiet. */
     @Volatile
@@ -184,6 +187,8 @@ class ReaderService : AccessibilityService() {
         Earcons.attach(this)
         refreshEarconVolume()
         startProximityWatch()
+        startHeartbeat()
+        requestTwoFingerPassthrough()
         if (startingSpoken) {
             startingSpoken = false
             // Do not let a leftover "starting" talk over the first real announcement.
@@ -359,6 +364,7 @@ class ReaderService : AccessibilityService() {
         val e = event ?: return
 
         val type = e.eventType
+        beatEvents++
         val name = eventName(type)
         val count = (eventCounts[name] ?: 0) + 1
         eventCounts[name] = count
@@ -622,12 +628,7 @@ class ReaderService : AccessibilityService() {
      * swipes stay as they are, because there the finger moves the content and left is forward.
      */
     override fun onGesture(gestureId: Int): Boolean {
-        if (injectingSwipe) {
-            // Our own swipe, on its way to the app. It is not the user asking for a command.
-            Log.i(TAG, "gesture id=" + gestureId + " ignored: a swipe we sent is in flight")
-            return false
-        }
-        if (letSystemScroll(gestureId)) return false
+        beatGestures++
         Log.i(TAG, "gesture id=" + gestureId)
         val handled = gestures?.onSystemGesture(gestureId) ?: false
         if (!handled) {
@@ -638,45 +639,14 @@ class ReaderService : AccessibilityService() {
 
 
     /**
-     * True when a vertical two-finger swipe should go to Android instead of to a command.
-     *
-     * With nothing scrollable under the finger there is no scroll to perform, and Android's own
-     * two-finger swipe down is how the notification shade opens. The port used to consume the
-     * gesture anyway and answer "nothing to scroll", which left that gesture dead. This decides
-     * in the callback, because the callback is the only place that can still hand the gesture
-     * back to the system.
-     *
-     * Horizontal two-finger swipes are never handed back: nothing in Android uses them, and they
-     * are how a home screen turns its page.
-     */
-    private fun letSystemScroll(gestureId: Int): Boolean {
-        val name = GestureEngine.gestureNameForSystemId(gestureId) ?: return false
-        if (name != "2finger_swipe_up" && name != "2finger_swipe_down") return false
-        val command = GesturePrefs.commandFor(this, name)
-        if (command != "SCROLL_UP" && command != "SCROLL_DOWN") return false
-        // A candidate that exists is not a candidate that will act. A launcher keeps a scroll
-        // view that refuses every scroll action it is offered, and injecting a swipe there is
-        // cancelled by the system before the launcher's own gesture handler sees anything, so its
-        // app list never opens. What decides the hand-back is whether any candidate declares a
-        // scroll action at all: if none does, the gesture goes to Android and the launcher does
-        // its own thing.
-        val willAct = try {
-            (scrollContainers() + windowRoots()).any { declaresScrollAction(it) }
-        } catch (t: Throwable) {
-            // Unsure is not a reason to take the gesture away from the user.
-            true
-        }
-        if (willAct) return false
-        DiagnosticLog.add("two-finger vertical swipe handed to the system: no node declares a scroll action")
-        return true
-    }
-
-    /**
      * Raw touches, used for the two-direction swipes. Android only delivers these from 14 (API 34);
      * on older versions the gestures Android itself recognises still arrive through onGesture.
      */
     override fun onMotionEvent(event: MotionEvent) {
-        if (injectingSwipe) return
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            beatTouches++
+            DiagnosticLog.add("touch: finger down, pipeline alive")
+        }
         gestures?.onTouchEvent(event)
     }
 
@@ -1065,33 +1035,12 @@ class ReaderService : AccessibilityService() {
                 }
             }
         }
-        DiagnosticLog.add("scroll " + direction + " no candidate accepted any scroll action")
-
-        // Nothing answered. A page turn is done with a swipe, because that is the only thing a
-        // home screen understands. Vertically the swipe is only sent when there was real content
-        // to scroll and it refused: with nothing to scroll, a made-up swipe would do something
-        // the user did not ask for.
-        val worthSwiping = direction == ScrollDirection.LEFT ||
-            direction == ScrollDirection.RIGHT ||
-            containers.isNotEmpty()
-        if (worthSwiping) {
-            // The user's own two-finger gesture is still in the touch pipeline when this runs.
-            // Injecting straight away makes the system cancel one of the two touches, which is
-            // exactly what the log showed. Let the fingers lift first, then swipe.
-            navHandler?.postDelayed({
-                if (injectSwipe(direction)) {
-                    DiagnosticLog.add("scroll " + direction + " sent as a swipe, no node would scroll")
-                    afterScroll()
-                } else {
-                    DiagnosticLog.add("scroll " + direction + " swipe could not be sent")
-                    say(noScroll)
-                }
-            }, SWIPE_DELAY_MS)
-            return
-        }
-
+        // Nothing answered, and no swipe of our own is injected any more: a two-finger swipe is
+        // passed straight through to the app by Android (FLAG_REQUEST_2_FINGER_PASSTHROUGH), so
+        // the app has already had its own chance to scroll. Saying so is all that is left.
         DiagnosticLog.add(
-            "scroll " + direction + " nothing to scroll, containers=" + containers.size,
+            "scroll " + direction + " no candidate accepted any scroll action, containers=" +
+                containers.size,
         )
         say(noScroll)
     }
@@ -1245,80 +1194,6 @@ class ReaderService : AccessibilityService() {
             AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id,
             AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id,
         )
-    }
-
-    /**
-     * Send a real swipe, the way a finger would.
-     *
-     * Android's own gesture injection is used, so the app receives an ordinary touch and does
-     * whatever it does for a swipe: a launcher turns the page, a list scrolls. While it is in
-     * flight the service ignores gestures, because the swipe comes back through the same touch
-     * pipeline and would otherwise be taken as a navigation command.
-     */
-    private fun injectSwipe(direction: ScrollDirection): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N) return false
-        val metrics = resources.displayMetrics
-        val centreX = metrics.widthPixels / 2f
-        // Below the status bar and above the navigation bar, so the launcher cannot take the
-        // swipe as a shade pull or a system gesture.
-        val centreY = metrics.heightPixels * SWIPE_CENTRE_Y
-        val reach = metrics.widthPixels * SWIPE_REACH
-        val (deltaX, deltaY) = when (direction) {
-            ScrollDirection.UP -> 0f to -reach
-            ScrollDirection.DOWN -> 0f to reach
-            ScrollDirection.LEFT -> -reach to 0f
-            ScrollDirection.RIGHT -> reach to 0f
-        }
-        val path = Path().apply {
-            moveTo(centreX - deltaX / 2f, centreY - deltaY / 2f)
-            lineTo(centreX + deltaX / 2f, centreY + deltaY / 2f)
-        }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, SWIPE_MS)
-        val description = GestureDescription.Builder().addStroke(stroke).build()
-        injectingSwipe = true
-        val dispatched = try {
-            dispatchGesture(
-                description,
-                object : AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        DiagnosticLog.add("scroll swipe completed " + direction)
-                        releaseSwipeGuard()
-                    }
-
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        DiagnosticLog.add("scroll swipe cancelled by the system " + direction)
-                        releaseSwipeGuard()
-                    }
-                },
-                null,
-            )
-        } catch (t: Throwable) {
-            DiagnosticLog.add("scroll swipe failed: " + t)
-            false
-        }
-        if (!dispatched) {
-            injectingSwipe = false
-            return false
-        }
-        // Belt and braces: a callback that never arrives must not leave gestures switched off.
-        holdSwipeGuard(SWIPE_MS + SWIPE_GUARD_MS)
-        return true
-    }
-
-    private fun releaseSwipeGuard() {
-        // The gesture's own events are still in the pipeline when the callback lands, so the
-        // guard is held a little longer than the swipe itself.
-        holdSwipeGuard(SWIPE_GUARD_MS)
-    }
-
-    private fun holdSwipeGuard(delay: Long) {
-        val handler = navHandler
-        if (handler == null) {
-            // No thread to schedule on: drop the guard now rather than leaving gestures dead.
-            injectingSwipe = false
-            return
-        }
-        handler.postDelayed({ injectingSwipe = false }, delay)
     }
 
     /**
@@ -1988,6 +1863,76 @@ class ReaderService : AccessibilityService() {
      * runs and unregistered with it, on the normal delay, with no wake lock: a covered sensor is
      * not a reason to keep the phone awake.
      */
+    /**
+     * Let Android give a two-finger swipe to the app it was made on.
+     *
+     * With multi-finger gestures requested, the system keeps a two-finger swipe for the reader,
+     * and the reader then has to scroll for itself: on a launcher there is nothing to scroll, so
+     * the app list never opened and the notification shade never came down. TalkBack sets this
+     * flag for exactly that reason, and the system then delivers the swipe to the app as a
+     * one-finger drag. It is a Java flag with no XML attribute, so it is set here.
+     */
+    private fun requestTwoFingerPassthrough() {
+        val info = try {
+            serviceInfo
+        } catch (t: Throwable) {
+            null
+        } ?: return
+        val before = info.flags
+        info.flags = before or AccessibilityServiceInfo.FLAG_REQUEST_2_FINGER_PASSTHROUGH
+        try {
+            serviceInfo = info
+        } catch (t: Throwable) {
+            DiagnosticLog.add("gestures: two-finger passthrough failed: " + t)
+            return
+        }
+        DiagnosticLog.add(
+            "gestures: two-finger passthrough requested, flags 0x" + Integer.toHexString(before) +
+                " -> 0x" + Integer.toHexString(info.flags),
+        )
+    }
+
+    /**
+     * A line every twenty seconds saying what the touch pipeline has delivered: gestures, touches
+     * and window events, plus the flags the service is running with. Reporting only.
+     */
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            DiagnosticLog.add(
+                "heartbeat: gestures=" + beatGestures + " touches=" + beatTouches +
+                    " events=" + beatEvents + " " + touchExplorationState(),
+            )
+            beatGestures = 0
+            beatTouches = 0
+            beatEvents = 0
+            uiHandler.postDelayed(this, HEARTBEAT_MS)
+        }
+    }
+
+    private fun startHeartbeat() {
+        uiHandler.removeCallbacks(heartbeat)
+        uiHandler.postDelayed(heartbeat, HEARTBEAT_MS)
+    }
+
+    private fun stopHeartbeat() {
+        uiHandler.removeCallbacks(heartbeat)
+    }
+
+    /** What the service currently asks Android for, so a beat says whether exploration is on. */
+    private fun touchExplorationState(): String {
+        val info = try {
+            serviceInfo
+        } catch (t: Throwable) {
+            null
+        } ?: return "flags=unknown"
+        val flags = info.flags
+        return "flags=0x" + Integer.toHexString(flags) +
+            " touchExploration=" +
+            (flags and AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE != 0) +
+            " filteringKeys=" +
+            (flags and AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS != 0)
+    }
+
     private fun startProximityWatch() {
         if (!AndroidPrefs.proximitySilence(this)) {
             DiagnosticLog.add("proximity: off in settings")
@@ -2649,24 +2594,6 @@ class ReaderService : AccessibilityService() {
         return ""
     }
 
-    /** The actions a node says it supports. A refusal is predictable from this list. */
-    private fun declaresScrollAction(node: AccessibilityNodeInfo): Boolean = try {
-        node.actionList.any { action ->
-            val id = action.id
-            id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_UP.id ||
-                id == AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN.id
-        }
-    } catch (t: Throwable) {
-        false
-    }
 
     /** Where a node sits on the screen, for the per-stop log line. */
     private fun boundsOf(node: AccessibilityNodeInfo): String = try {
@@ -2843,6 +2770,7 @@ class ReaderService : AccessibilityService() {
     override fun onDestroy() {
         if (!isReaderEnabled()) playExitSound("destroyed")
         stopProximityWatch()
+        stopHeartbeat()
         eventQueue?.shutdown()
         eventQueue = null
         stopNavigationThread()
@@ -2878,13 +2806,9 @@ class ReaderService : AccessibilityService() {
         const val REPEAT_WINDOW_MS = 300L
         const val SCROLL_SETTLE_MS = 150L
         /** How far a sent swipe travels, as a fraction of the screen width. */
-        const val SWIPE_REACH = 0.75f
         /** Where the swipe starts vertically, as a fraction of screen height. */
-        const val SWIPE_CENTRE_Y = 0.55f
-        const val SWIPE_MS = 380L
 
         /** How long the user's own gesture is given to leave the touch pipeline first. */
-        const val SWIPE_DELAY_MS = 200L
         const val MAX_SCROLL_CANDIDATES = 6
 
         /** How long a new window is given to lay out before its first element is focused. */
@@ -2902,6 +2826,9 @@ class ReaderService : AccessibilityService() {
 
         /** How long the same role is treated as one landing rather than two. */
         const val SOUND_REPEAT_MS = 250L
+
+        /** How often the heartbeat reports what the touch pipeline has delivered. */
+        const val HEARTBEAT_MS = 20000L
 
         /** How far up a list item is searched for the collection that holds its count. */
         const val MAX_COLLECTION_ANCESTOR_DEPTH = 4
@@ -2921,7 +2848,6 @@ class ReaderService : AccessibilityService() {
         const val CUE_VIBRATE_MS = 60L
         const val MAX_SCROLL_SEARCH_DEPTH = 12
         /** How long after a swipe its own touch events are still ignored. */
-        const val SWIPE_GUARD_MS = 400L
         const val STATUS_BAR_DIVISOR = 8
 
         // What a gesture says when it has nothing to report. The text lives in resources, so

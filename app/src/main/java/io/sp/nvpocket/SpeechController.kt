@@ -104,6 +104,7 @@ class SpeechController(appContext: Context) {
 
         override fun onStart(utteranceId: String?) {
             val id = utteranceId.orEmpty()
+            DiagnosticLog.add("SPEECH start id=$id")
             // A repeated phrase that reaches the output is the proof the -5 retry worked, and the
             // log is the only place the user could ever see it.
             if (isOutputRetry(id)) {
@@ -114,6 +115,7 @@ class SpeechController(appContext: Context) {
 
         override fun onDone(utteranceId: String?) {
             val id = utteranceId.orEmpty()
+            DiagnosticLog.add("SPEECH done id=$id")
             if (isOutputRetry(id)) {
                 DiagnosticLog.add("SPEECH retry finished id=$id")
             }
@@ -124,6 +126,7 @@ class SpeechController(appContext: Context) {
         }
 
         override fun onStop(utteranceId: String?, interrupted: Boolean) {
+            DiagnosticLog.add("SPEECH stopped id=" + utteranceId.orEmpty() + " interrupted=" + interrupted)
             forgetText(utteranceId.orEmpty())
             clearOutstanding(utteranceId.orEmpty())
             notifyPythonDone(utteranceId.orEmpty())
@@ -442,12 +445,20 @@ class SpeechController(appContext: Context) {
 
         val engine = tts
         if (!ready || engine == null) {
-            synchronized(pendingLock) {
+            val depth = synchronized(pendingLock) {
                 if (pending.size >= MAX_PENDING_UTTERANCES) {
                     pending.removeFirst()
                 }
                 pending.addLast(Utterance(text, flush, utteranceId))
+                pending.size
             }
+            // A deferred phrase is the difference between "nothing was submitted" and "the engine
+            // never came back", and only the log can tell them apart.
+            DiagnosticLog.add(
+                "SPEECH deferred id=" + utteranceId + " chars=" + text.length +
+                    " ready=" + ready + " engine=" + (engine != null) +
+                    " recovering=" + recovering + " pending=" + depth + " " + sinkState(),
+            )
             Log.w(TAG, "speak() deferred: ready=$ready recovering=$recovering")
             return
         }
@@ -464,6 +475,18 @@ class SpeechController(appContext: Context) {
         }
 
         val result = engine.speak(text, queueMode, params, utteranceId)
+        DiagnosticLog.add(
+            "SPEECH utter id=" + utteranceId + " chars=" + text.length +
+                " queue=" + (if (flush) "flush" else "add") +
+                " volume=" + String.format(java.util.Locale.US, "%.2f", speechVolume) +
+                " result=" + result + " synth=" + synthName(engine) +
+                " pending=" + synchronized(pendingLock) { pending.size } +
+                " speaking=" + try {
+                    engine.isSpeaking
+                } catch (t: Throwable) {
+                    false
+                } + " " + sinkState(),
+        )
 
         if (result == TextToSpeech.ERROR) {
             DiagnosticLog.add("SPEECH speak() returned ERROR id=$utteranceId")
@@ -541,13 +564,53 @@ class SpeechController(appContext: Context) {
     }
 
     fun stop() {
-        synchronized(pendingLock) {
+        val dropped = synchronized(pendingLock) {
+            val count = pending.size
             pending.clear()
+            count
         }
-        synchronized(outstandingLock) {
+        val outstandingCount = synchronized(outstandingLock) {
+            val count = outstanding.size
             outstanding.clear()
+            count
         }
         tts?.stop()
+        DiagnosticLog.add(
+            "SPEECH stop, dropped pending=" + dropped + " outstanding=" + outstandingCount,
+        )
+    }
+
+    /** Which engine and voice is actually in use, for the per-utterance record. */
+    private fun synthName(engine: TextToSpeech): String = try {
+        val voice = engine.voice
+        (engine.defaultEngine ?: "?") + "/" + (voice?.name ?: "default voice")
+    } catch (t: Throwable) {
+        "?"
+    }
+
+    /**
+     * The audio the speech will come out of: the accessibility stream the reader owns, the media
+     * stream it does not, and whether anything is already playing. A reader that submits an
+     * utterance into a stream at zero sounds exactly like a reader that submits nothing, and this
+     * is the field that tells them apart.
+     */
+    private fun sinkState(): String {
+        val manager = try {
+            context.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+        } catch (t: Throwable) {
+            null
+        } ?: return "audio=unknown"
+        return try {
+            val acc = manager.getStreamVolume(android.media.AudioManager.STREAM_ACCESSIBILITY)
+            val accMax = manager.getStreamMaxVolume(android.media.AudioManager.STREAM_ACCESSIBILITY)
+            val music = manager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            val musicMax = manager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            "audio acc=" + acc + "/" + accMax + " music=" + music + "/" + musicMax +
+                " ringer=" + manager.ringerMode +
+                " musicActive=" + manager.isMusicActive
+        } catch (t: Throwable) {
+            "audio=failed:" + t.javaClass.simpleName
+        }
     }
 
     /**

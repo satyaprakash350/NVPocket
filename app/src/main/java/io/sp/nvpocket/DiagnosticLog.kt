@@ -56,10 +56,21 @@ object DiagnosticLog {
             val file = logFile(context)
             file.parentFile?.mkdirs()
             writer = BufferedWriter(OutputStreamWriter(FileOutputStream(file, false), "UTF-8"))
-            write("---- app started " + reportFormat.format(Date()) + " ----")
+            // The build is on the first line: a log that does not say which APK wrote it cannot be
+            // matched to a report.
+            write("---- app started " + reportFormat.format(Date()) + " " + appVersion(context) + " ----")
         } catch (problem: Throwable) {
             writer = null
         }
+    }
+
+    /** The version name and code of the running app, for the first line of the log. */
+    private fun appVersion(context: Context): String = try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        "version " + (info.versionName ?: "?") + " code " + code
+    } catch (problem: Throwable) {
+        "version unknown"
     }
 
     /** Where this run's log is: an ordinary file, at a path that does not change. */

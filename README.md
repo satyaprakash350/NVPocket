@@ -103,11 +103,11 @@ What does not work, and is not here
 
 Why there is also an Arabic interface
 -------------------------------------
-The source this port started from was written by Ali Abdel Wahab, an Arabic-speaking developer,
-and came with an Arabic interface. It was kept, and it was extended to cover the screens this
-port added, so the whole reader can be used in Arabic: the settings window, the NVDA menu and
-every message. README.ar.md is the Arabic version of this file. The English interface is
-complete as well, and it is what a phone whose language is not Arabic shows.
+The source this port started from was written by an Arabic-speaking developer and came with an
+Arabic interface. It was kept, and it was extended to cover the screens this port added, so the
+whole reader can be used in Arabic: the settings window, the NVDA menu and every message. README.ar.md
+is the Arabic version of this file. The English interface is complete as well, and it is what a
+phone whose language is not Arabic shows.
 
 Licences
 --------
@@ -120,21 +120,6 @@ Licences
   is NVDA's own licence file (the same licence with two additional exceptions), and GPL-3.0.txt,
   COPYING.APACHE.txt and NOTICE.txt cover the rest. Redistribution and modification stay under the
   same licences.
-
-Credits
--------
-
-NVPocket started from someone else's work, and this is where that is named.
-
-Ali Abdel Wahab wrote the base source this project began from: the port of NVDA to Android,
-including the accessibility service, the audio output and the add-on manager.
-
-NV Access and the NVDA contributors wrote NVDA itself.
-
-NV Access and the eSpeak NG contributors wrote the speech engine bundled here.
-
-Ali's community for modern screen-reading programs is at https://t.me/yuiopasr, for people
-interested in modern screen readers.
 
 If you continue this work
 -------------------------

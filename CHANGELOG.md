@@ -3,6 +3,148 @@
 Every entry describes one release. Version numbers and build numbers come from
 `app/build.gradle.kts`.
 
+## 2.19 - versionCode 31
+
+- A two-finger swipe now goes to the app it was made on. The service asks Android for two-finger
+  passthrough (`flagRequest2FingerPassthrough`) alongside the multi-finger gestures it already
+  asked for, so the system delivers a two-finger swipe to the app as a one-finger drag instead of
+  keeping it for the reader. This is what TalkBack does, and it is what opens a launcher's app
+  list and drops the notification shade; the reader's own swipe injection is gone, along with the
+  hand-back rule that only ever existed to decide whether to inject one.
+- Consequences, stated plainly: two-finger up, down, left and right no longer run the reader's
+  scroll commands, so the scroll announcement and the scroll tone are gone for those four
+  gestures; the app scrolls itself and turns its own pages. Two-finger taps and double taps are
+  unaffected, because only swipes pass through.
+- Navigation tones follow the mapping the user supplied from his jieshuo configuration, sourced
+  only from the default pack of the Navigation Sounds add-on: the quiet tick is now clock.wav, and
+  the first-item and last-item blips are progressbar.wav. Everything else keeps the file it had.
+  The two list enter and leave tones are still generated here, because that pack has no file for
+  them.
+- Nothing else changed: the one-finger gesture path, NEXT and PREVIOUS, the stops, their order and
+  the anchor are exactly as v2.18 left them.
+
+## 2.18 - versionCode 30
+
+- The swipe layer is back to what 2.11 shipped: the stop list and its order, the anchor, the
+  nearest-stop resolution, the duplicate guard, the scroll hand-back, "End of screen" and the
+  scroll-at-the-end path are 2.11's code again, unchanged. Everything 2.12 to 2.17 added to those
+  is out.
+- Kept, because none of it touches swiping: the proximity sensor off by default, the version and
+  version code on the first log line, the per-utterance and callback speech logging, and the
+  twenty-second heartbeat.
+
+## 2.17 - versionCode 29
+
+- Every utterance is now in the log, on the side that submits it: `SPEECH utter id=... chars=N
+  queue=flush volume=0.85 result=0 synth=<engine>/<voice> pending=N speaking=false audio acc=7/15
+  music=11/15 ringer=2 musicActive=true`. The audio field is the one that tells a reader talking
+  into a stream at zero apart from a reader that submits nothing.
+- Every callback is in the log too: `SPEECH start`, `SPEECH done`, `SPEECH stopped interrupted=...`,
+  and the existing error line with its code. A phrase that is deferred because the engine is not
+  ready says so, with the queue depth; a phrase dropped by the dedup guard says so; a stop says how
+  many queued and outstanding phrases it threw away. If the reader is silent, the log now says
+  which side of the handoff went quiet.
+- Scrolling at the end of a list: when the walk up from the anchored row finds no scrollable
+  within six levels, the tree is asked for every scrollable on the screen and the one that holds
+  the row is moved. Every "no stop beyond" line in the last log said scroller=false, including
+  inside Settings, which is why the end of a list was a wall. The log now says which way the
+  scroller was found: `via=climb`, `via=tree`, or `-`.
+- Nothing else changed: the v2.16 re-arm, the proximity default, the stop order, the earcons, the
+  positions, the volume keys and the hand-back are as they were.
+
+## 2.16 - versionCode 28
+
+- The proximity sensor is out of behaviour. It is off by default, so nothing on the default path
+  reads it: the behaviour and its setting stay in the code, dormant, because it was asked for once
+  and then reversed. The reading on the test phone said "covered" whenever a finger touched the
+  screen below the earpiece, which silenced the reader in ordinary use.
+- Touch exploration is asked for again on every change of the window in front of the user, which
+  is what happens when the NVDA menu opens and when it closes, and again after a single quiet
+  heartbeat. Both logs show gesture delivery dying after the menu opened while the service still
+  reported touch exploration as on, so the flag alone is not evidence that gestures are arriving.
+- A swipe no longer re-anchors on a finger landing: that rule was being fed by accessibility focus
+  events rather than by real touches, which is the thing it was meant to be different from.
+- A NEXT at the end of a screen says "End of screen" and leaves the anchor alone. It used to do
+  nothing and say nothing, and because the anchor stayed on the last stop, the swipe after it did
+  nothing either.
+- The stop line carries `src=own|child|deep`, which says where the spoken label came from, so a row
+  that reads as a container with `own=0` can be told apart from one whose label was found deeper.
+- Nothing else changed: the v2.14 stop order, the earcons, the positions, the volume keys and the
+  hand-back are as they were.
+
+## 2.15 - versionCode 27
+
+- The log says which build wrote it: the first line is now `---- app started <date> version 2.15
+  code 27 ----`. A log that does not name its APK cannot be matched to a report.
+- A heartbeat every twenty seconds: `heartbeat: gestures=N touches=N events=N flags=0x...
+  touchExploration=true filteringKeys=true`, and a `touch: finger down, pipeline alive` line on every
+  first finger down. When two beats in a row bring window events but no gesture and no touch at
+  all, touch exploration is asked for again and the log says `touch: re-armed touch exploration`.
+  A dead gesture pipeline is now visible instead of silent.
+- The swipe anchor moves only when a swipe moves it, or when a finger lands. An app moves
+  accessibility focus on its own when a list scrolls or a chat arrives, and the anchor used to
+  follow it: NEXT went from 15 to 24 of 28 and PREVIOUS then walked the bottom bar backwards.
+- The proximity sensor no longer mutes on a flicker. A reading has to stand for 300 ms before it is
+  acted on, because the sensor on the test phone flipped several times a second and every flip
+  dropped what the reader was saying: 33 utterances in one session.
+- A row whose words live in a child reads as that child, then its role and its position, instead of
+  every child joined into one lump: a WhatsApp row was 188 characters of name, message and time
+  with no place in the list. The full text of the focused element is still available through the
+  read-current-line command.
+- Nothing else changed: the v2.14 stop order, the v2.12 hand-back, the dedup guard, the earcons,
+  the volume keys and the positions are as they were.
+
+## 2.14 - versionCode 26
+
+- A row inside a scrolling list is now a stop in the swipe order. The collector treated a
+  scrolling container as a control that owns what is inside it, so its rows were left out of the
+  list: in WhatsApp every chat row reached the user only through a focus event, the toolbar and the
+  tabs carried `at=12/16` while every row carried none, and NEXT from a row fell out of the app.
+  A scrolling container, or a node that publishes how many items it holds, no longer hides its
+  children, so the rows enter the list in screen order at the moment of the swipe. The rule that
+  stops a switch inside a settings row from becoming a second stop is untouched.
+- The system bars are walked last instead of first. Android returned the windows with the
+  navigation bar ahead of the app, which is why the bar was stop 1 of 16 and why NEXT from a chat
+  row landed on the system buttons. The active window's stops now come first, other windows next,
+  and the status and navigation bars last.
+- When the focused node is not in the freshly built list, which is the normal case for a row that
+  arrived through a focus event, NEXT and PREVIOUS now pick the nearest stop above or below it by
+  screen position instead of jumping to the first or last item.
+- One new log line per swipe, `items: N stops, current=i/N first=... last=...`, so a report shows
+  whether a row was in the list and where the walk started.
+- Nothing else changed: the v2.12 hand-back, the positions, the earcons, the rescue, the dedup
+  guard, the volume keys and the proximity sensor are as they were in 2.13.
+
+## 2.13 - versionCode 25
+
+- A stop that arrives twice no longer becomes two stops. One landing on the screen can reach the
+  reader as two events, a touch and the focus it causes, or a focus and a content change, and each
+  of them used to announce the node again: the log showed 29 pairs of the same node, the same words
+  and the same spoken length, 25 to 176 ms apart, in WhatsApp, in Settings, in the launcher and in
+  this app itself. The second one is now dropped: no words, no tone, and a `dup dropped:` line in
+  the log so the count is visible.
+- The guard is the same node, in the same place on the screen, with the same words, inside 400 ms.
+  Text alone would swallow a real return to the same item, and node alone would swallow a row whose
+  words changed, so it is keyed on all three. A deliberate move back to an item is far slower than
+  the window and still speaks.
+- Nothing else changed: the scroll hand-back, the logging, the volume keys, the proximity sensor
+  and the navigation sounds are exactly as they were in 2.12.
+
+## 2.12 - versionCode 24
+
+- Two-finger swipe up and swipe down work again on the home screen and for the notification
+  shade. The hand-back rule used to ask whether any node declared a scroll action, and a launcher
+  keeps a scroll view that declares them and refuses every one: so the gesture was taken, every
+  action came back false, a swipe was injected instead, and Android cancelled it. The rule now asks
+  whether a scroll action actually moved the content. If one does, the gesture is consumed and the
+  content is scrolled; if every declared action refuses, the gesture is handed back to Android, so
+  the launcher opens its app list and the shade comes down as they should. The trial is bounded by
+  a deadline so the gesture callback still returns promptly.
+- The horizontal two-finger swipe still turns a page: it is never handed back, because nothing in
+  Android uses it and a home screen needs it.
+- Nothing else changed: the logging, the volume keys, the proximity sensor and the navigation
+  sounds are exactly as they were in 2.11.
+
 ## 2.11 - versionCode 23
 
 - The volume keys now change the reader's own audio while a finger is on the screen. Speech and
